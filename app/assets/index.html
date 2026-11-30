@@ -1,0 +1,918 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#16325c">
+<title>Nieren-Bilanz</title>
+<style>
+:root{
+  color-scheme: light;
+  --bg:#f4f6f9; --surface:#ffffff; --surface-2:#eef1f5; --line:#dde2e9;
+  --text:#191919; --text-2:#5e6670; --text-3:#8a929c;
+  --brand:#16325c; --brand-ink:#ffffff;
+  --in:#257de0; --in-soft:#e3eefc;
+  --out:#f47230; --out-soft:#fdeadf;
+  --neutral:#efefef;
+  --danger:#c62828;
+  --radius:16px;
+}
+:root[data-theme="dark"]{
+  color-scheme: dark;
+  --bg:#121417; --surface:#1d2024; --surface-2:#272b30; --line:#33383f;
+  --text:#efefef; --text-2:#a4abb4; --text-3:#7b838d;
+  --brand:#20457a; --brand-ink:#ffffff;
+  --in:#338ced; --in-soft:#1b2e47;
+  --out:#e76624; --out-soft:#45291b;
+  --neutral:#383838;
+  --danger:#ef6b6b;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;padding:0;background:var(--bg);color:var(--text);
+  font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;font-size:16px;line-height:1.35}
+body{padding-bottom:calc(76px + env(safe-area-inset-bottom))}
+button,input,textarea,select{font:inherit;color:inherit}
+button{cursor:pointer}
+.num{font-variant-numeric:tabular-nums}
+
+/* Header */
+header{position:sticky;top:0;z-index:20;background:var(--brand);color:var(--brand-ink);
+  padding:calc(10px + env(safe-area-inset-top)) 12px 10px;display:flex;align-items:center;gap:8px}
+header h1{font-size:18px;font-weight:600;margin:0;flex:1}
+.icon-btn{background:transparent;border:0;color:inherit;width:40px;height:40px;border-radius:50%;
+  display:grid;place-items:center}
+.icon-btn:active{background:rgba(255,255,255,.15)}
+.icon-btn svg{width:22px;height:22px}
+
+.daynav{display:flex;align-items:center;justify-content:space-between;gap:8px;
+  padding:10px 12px 0;max-width:640px;margin:0 auto}
+.daynav .d{font-weight:600;text-align:center;flex:1}
+.daynav .d small{display:block;font-weight:400;color:var(--text-2);font-size:13px}
+.daynav button{width:44px;height:44px;border-radius:12px;border:1px solid var(--line);
+  background:var(--surface);display:grid;place-items:center}
+.daynav button:disabled{opacity:.35}
+.daynav button svg{width:20px;height:20px}
+
+main{max-width:640px;margin:0 auto;padding:12px}
+section.view{display:none}
+section.view.active{display:block}
+
+.card{background:var(--surface);border-radius:var(--radius);padding:16px;margin-bottom:12px;
+  border:1px solid var(--line)}
+.card h2{font-size:15px;margin:0 0 12px;color:var(--text-2);font-weight:600;letter-spacing:.01em}
+
+/* Balance tile */
+.balance{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.balance .hero{grid-column:1/-1;text-align:center;padding:6px 0 4px}
+.balance .hero .lbl{color:var(--text-2);font-size:14px}
+.balance .hero .val{font-size:46px;font-weight:700;letter-spacing:-.02em;line-height:1.1}
+.balance .hero .sub{font-size:13px;color:var(--text-2)}
+.pill{border-radius:12px;padding:10px 12px}
+.pill .lbl{font-size:13px;color:var(--text-2);display:flex;align-items:center;gap:6px}
+.pill .val{font-size:22px;font-weight:700}
+.pill.in{background:var(--in-soft)} .pill.out{background:var(--out-soft)}
+.dot{width:10px;height:10px;border-radius:50%;display:inline-block}
+.dot.in{background:var(--in)} .dot.out{background:var(--out)}
+.progress{grid-column:1/-1;margin-top:2px}
+.progress .bar{height:8px;border-radius:4px;background:var(--surface-2);overflow:hidden}
+.progress .bar > i{display:block;height:100%;background:var(--in);border-radius:4px}
+.progress .txt{font-size:13px;color:var(--text-2);margin-top:4px;display:flex;justify-content:space-between}
+
+/* Quick add */
+.qa-title{display:flex;align-items:center;gap:8px;margin-bottom:10px}
+.qa-title b{font-size:16px}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{border:0;border-radius:12px;padding:12px 14px;min-width:64px;font-weight:600;font-size:16px}
+.chip.in{background:var(--in-soft);color:var(--text)}
+.chip.out{background:var(--out-soft);color:var(--text)}
+.chip.ghost{background:var(--surface-2)}
+.chip:active{filter:brightness(.92)}
+.seg{display:flex;background:var(--surface-2);border-radius:12px;padding:3px;gap:3px;margin-bottom:10px}
+.seg button{flex:1;border:0;background:transparent;border-radius:9px;padding:8px 4px;font-size:14px;color:var(--text-2)}
+.seg button.on{background:var(--surface);color:var(--text);font-weight:600;box-shadow:0 1px 2px rgba(0,0,0,.12)}
+
+/* Entries */
+.entries{list-style:none;margin:0;padding:0}
+.entries li{display:flex;align-items:center;gap:10px;padding:10px 0;border-top:1px solid var(--line)}
+.entries li:first-child{border-top:0}
+.entries .t{width:48px;color:var(--text-2);font-size:14px}
+.entries .w{flex:1}
+.entries .w small{display:block;color:var(--text-3);font-size:12px}
+.entries .a{font-weight:700}
+.entries .del{border:0;background:transparent;color:var(--text-3);width:36px;height:36px;border-radius:50%}
+.empty{color:var(--text-3);text-align:center;padding:12px 0;font-size:14px}
+
+/* Forms (Werte) */
+.field{display:flex;align-items:center;gap:10px;padding:10px 0;border-top:1px solid var(--line)}
+.field:first-of-type{border-top:0}
+.field > label{flex:1;font-size:15px}
+.field > label small{display:block;color:var(--text-3);font-size:12px}
+.field input[type=number],.field input[type=text],.field input[type=time]{width:110px;padding:10px;border-radius:10px;
+  border:1px solid var(--line);background:var(--surface-2);text-align:right}
+.unit{width:44px;color:var(--text-2);font-size:13px}
+.bp{display:flex;align-items:center;gap:4px}
+.bp input{width:62px !important;text-align:center !important}
+.scale{display:grid;grid-template-columns:repeat(11,1fr);gap:3px;margin-top:6px}
+.scale button{border:0;border-radius:8px;padding:9px 0;background:var(--surface-2);font-size:14px;font-weight:600}
+.scale button.on{background:var(--brand);color:#fff}
+.stack{padding:10px 0;border-top:1px solid var(--line)}
+.stack .head{display:flex;flex-direction:column;gap:2px}
+.stack .head small{color:var(--text-3)}
+.tags{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+.tag{border:1px solid var(--line);background:var(--surface);border-radius:999px;padding:7px 12px;font-size:14px}
+.tag.on{background:var(--brand);border-color:var(--brand);color:#fff}
+textarea{width:100%;min-height:70px;border-radius:10px;border:1px solid var(--line);background:var(--surface-2);padding:10px;resize:vertical}
+.stepper{display:flex;align-items:center;gap:6px}
+.stepper button{width:40px;height:40px;border-radius:10px;border:1px solid var(--line);background:var(--surface-2);font-size:20px}
+.stepper span{min-width:28px;text-align:center;font-weight:700}
+.saved{font-size:12px;color:var(--text-3);text-align:right;min-height:16px}
+
+/* Charts */
+.chart{position:relative;width:100%}
+.chart svg{display:block;width:100%;height:auto;overflow:visible}
+.chart .grid line{stroke:var(--line);stroke-width:1}
+.chart .axis text{fill:var(--text-3);font-size:11px}
+.chart .zero{stroke:var(--text-3);stroke-width:1}
+.legend{display:flex;gap:14px;font-size:13px;color:var(--text-2);margin-bottom:8px;flex-wrap:wrap}
+.legend span{display:flex;align-items:center;gap:6px}
+.legend i{width:12px;height:12px;border-radius:3px;display:inline-block}
+.tip{position:absolute;pointer-events:none;background:var(--text);color:var(--bg);border-radius:10px;padding:8px 10px;
+  font-size:13px;white-space:nowrap;transform:translate(-50%,-100%);z-index:5;display:none;line-height:1.4}
+.tip b{font-weight:700}
+.rangeSel{display:flex;gap:6px;margin-bottom:12px}
+select{padding:10px;border-radius:10px;border:1px solid var(--line);background:var(--surface);width:100%;margin-bottom:10px}
+
+/* Table */
+.tablewrap{overflow-x:auto;-webkit-overflow-scrolling:touch;border:1px solid var(--line);border-radius:12px;background:var(--surface)}
+table{border-collapse:collapse;font-size:13px;width:max-content}
+th,td{border-bottom:1px solid var(--line);border-left:1px solid var(--line);padding:8px;text-align:right;white-space:nowrap}
+th:first-child,td:first-child{position:sticky;left:0;background:var(--surface);text-align:left;border-left:0;font-weight:600;z-index:1}
+thead th{background:var(--surface-2) !important;font-weight:600}
+td.note{white-space:normal;min-width:80px;max-width:180px;text-align:left}
+input::-webkit-outer-spin-button,input::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
+.btnrow{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.btn{border:0;border-radius:12px;padding:12px 16px;font-weight:600;background:var(--brand);color:#fff}
+.btn.sec{background:var(--surface-2);color:var(--text)}
+.btn.danger{background:transparent;color:var(--danger);border:1px solid var(--danger)}
+.hint{font-size:13px;color:var(--text-2)}
+
+/* Bottom nav */
+nav.tabs{position:fixed;left:0;right:0;bottom:0;z-index:30;background:var(--surface);border-top:1px solid var(--line);
+  display:flex;padding-bottom:env(safe-area-inset-bottom)}
+nav.tabs button{flex:1;border:0;background:transparent;padding:8px 0 10px;display:flex;flex-direction:column;align-items:center;gap:2px;
+  font-size:12px;color:var(--text-3)}
+nav.tabs button svg{width:24px;height:24px}
+nav.tabs button.on{color:var(--brand);font-weight:600}
+:root[data-theme="dark"] nav.tabs button.on{color:#7fb2f5}
+
+/* Sheet */
+.backdrop{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:50;display:none}
+.sheet{position:fixed;left:0;right:0;bottom:0;z-index:51;background:var(--surface);border-radius:20px 20px 0 0;
+  padding:16px 16px calc(16px + env(safe-area-inset-bottom));max-width:640px;margin:0 auto;transform:translateY(105%);
+  transition:transform .2s ease}
+.sheet:not(.open){visibility:hidden;transition:transform .2s ease,visibility 0s .2s}
+.sheet.open{transform:none}
+.sheet h3{margin:0 0 12px;font-size:18px}
+.bigin{display:flex;align-items:center;gap:8px;margin:8px 0 12px}
+.bigin input{flex:1;font-size:32px;font-weight:700;padding:10px 12px;border-radius:12px;border:2px solid var(--line);background:var(--surface-2);text-align:right;min-width:0}
+.bigin span{font-size:20px;color:var(--text-2)}
+.row{display:flex;gap:8px;align-items:center;margin-bottom:10px}
+.row label{color:var(--text-2);font-size:14px;width:60px}
+.row input{flex:1;padding:10px;border-radius:10px;border:1px solid var(--line);background:var(--surface-2)}
+.toast{position:fixed;left:50%;bottom:calc(90px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--text);color:var(--bg);
+  padding:10px 14px;border-radius:12px;z-index:60;display:none;align-items:center;gap:12px;font-size:14px;max-width:92vw}
+.toast button{background:transparent;border:0;color:#7fb2f5;font-weight:700}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+</style>
+</head>
+<body>
+<header>
+  <h1 id="title">Bilanz</h1>
+  <button class="icon-btn" id="btnSettings" aria-label="Einstellungen">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>
+  </button>
+</header>
+
+<div class="daynav" id="daynav">
+  <button id="prevDay" aria-label="Vorheriger Tag"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M15 6l-6 6 6 6"/></svg></button>
+  <div class="d" id="dayLabel"></div>
+  <button id="nextDay" aria-label="Nächster Tag"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M9 6l6 6-6 6"/></svg></button>
+</div>
+
+<main>
+<!-- HEUTE -->
+<section class="view active" id="v-heute">
+  <div class="card">
+    <div class="balance">
+      <div class="hero">
+        <div class="lbl" id="balLbl">Bilanz heute</div>
+        <div class="val num" id="balVal">0 ml</div>
+        <div class="sub" id="balSub">Einfuhr − Ausfuhr</div>
+      </div>
+      <div class="pill in"><div class="lbl"><span class="dot in"></span>Einfuhr</div><div class="val num" id="sumIn">0 ml</div></div>
+      <div class="pill out"><div class="lbl"><span class="dot out"></span>Ausfuhr</div><div class="val num" id="sumOut">0 ml</div></div>
+      <div class="progress" id="goalBox">
+        <div class="bar"><i id="goalBar" style="width:0"></i></div>
+        <div class="txt"><span id="goalTxt"></span><span id="goalRest"></span></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="qa-title"><span class="dot in"></span><b>Einfuhr</b></div>
+    <div class="seg" id="inType"></div>
+    <div class="chips" id="inChips"></div>
+  </div>
+
+  <div class="card">
+    <div class="qa-title"><span class="dot out"></span><b>Ausfuhr</b></div>
+    <div class="seg" id="outType"></div>
+    <div class="chips" id="outChips"></div>
+  </div>
+
+  <div class="card">
+    <h2>Tagesverlauf (kumuliert)</h2>
+    <div class="legend"><span><i style="background:var(--in)"></i>Einfuhr</span><span><i style="background:var(--out)"></i>Ausfuhr</span></div>
+    <div class="chart" id="chToday"></div>
+  </div>
+
+  <div class="card">
+    <h2>Einträge</h2>
+    <ul class="entries" id="entryList"></ul>
+  </div>
+</section>
+
+<!-- WERTE -->
+<section class="view" id="v-werte">
+  <div class="card" id="formVitals">
+    <h2>Tageswerte</h2>
+    <div class="field"><label>Gewicht</label><input type="text" inputmode="decimal" step="0.1" data-k="gewicht"><span class="unit">kg</span></div>
+    <div class="field"><label>Blutdruck morgens<small>systolisch / diastolisch</small></label>
+      <span class="bp"><input type="number" inputmode="numeric" data-k="bdMs" placeholder="sys">/<input type="number" inputmode="numeric" data-k="bdMd" placeholder="dia"></span></div>
+    <div class="field"><label>Blutdruck abends<small>systolisch / diastolisch</small></label>
+      <span class="bp"><input type="number" inputmode="numeric" data-k="bdAs" placeholder="sys">/<input type="number" inputmode="numeric" data-k="bdAd" placeholder="dia"></span></div>
+    <div class="field"><label>Temperatur</label><input type="text" inputmode="decimal" step="0.1" data-k="temp"><span class="unit">°C</span></div>
+    <div class="field"><label>Blutzucker<small>nüchtern</small></label><input type="text" inputmode="decimal" data-k="bz"><span class="unit">mg/dl</span></div>
+    <div class="field"><label>Stuhlgang<small>Anzahl am Tag</small></label>
+      <div class="stepper"><button data-step="stuhl" data-d="-1" aria-label="weniger">−</button><span id="stuhlVal">–</span><button data-step="stuhl" data-d="1" aria-label="mehr">+</button></div></div>
+    <div class="stack"><div class="head"><span>Schmerzen</span><small>0 = keine · 10 = stärkste</small></div><div class="scale" data-scale="schmerz"></div></div>
+    <div class="stack"><div class="head"><span>Allgemeinbefinden</span><small>0 = sehr schlecht · 10 = sehr gut</small></div><div class="scale" data-scale="befinden"></div></div>
+    <div class="saved" id="savedVitals"></div>
+  </div>
+
+  <div class="card">
+    <h2>Besonderheiten</h2>
+    <div class="tags" id="tagBox"></div>
+    <textarea data-k="notiz" placeholder="Weitere Notizen …"></textarea>
+  </div>
+
+  <div class="card">
+    <h2>Laborwerte</h2>
+    <div class="field"><label>Kreatinin</label><input type="text" inputmode="decimal" step="0.01" data-k="krea"><span class="unit">mg/dl</span></div>
+    <div class="field"><label>Kalium (K+)</label><input type="text" inputmode="decimal" step="0.1" data-k="kalium"><span class="unit">mmol/l</span></div>
+    <div class="field"><label>Phosphat</label><input type="text" inputmode="decimal" step="0.1" data-k="phosphat"><span class="unit">mg/dl</span></div>
+    <div class="field"><label>Hämoglobin (Hb)</label><input type="text" inputmode="decimal" step="0.1" data-k="hb"><span class="unit">g/dl</span></div>
+    <div class="field"><label>Tacrolimus-Spiegel<small>optional</small></label><input type="text" inputmode="decimal" step="0.1" data-k="tac"><span class="unit">ng/ml</span></div>
+  </div>
+</section>
+
+<!-- VERLAUF -->
+<section class="view" id="v-verlauf">
+  <div class="seg" id="rangeSeg"></div>
+  <div class="card">
+    <h2>Einfuhr und Ausfuhr pro Tag</h2>
+    <div class="legend"><span><i style="background:var(--in)"></i>Einfuhr</span><span><i style="background:var(--out)"></i>Ausfuhr</span></div>
+    <div class="chart" id="chDaily"></div>
+  </div>
+  <div class="card">
+    <h2>Tagesbilanz</h2>
+    <div class="legend"><span><i style="background:var(--in)"></i>positiv (mehr Einfuhr)</span><span><i style="background:var(--out)"></i>negativ (mehr Ausfuhr)</span></div>
+    <div class="chart" id="chBal"></div>
+  </div>
+  <div class="card">
+    <h2>Weitere Werte</h2>
+    <select id="metricSel"></select>
+    <div class="chart" id="chMetric"></div>
+  </div>
+</section>
+
+<!-- TABELLE -->
+<section class="view" id="v-tabelle">
+  <p class="hint">Übersicht wie im Protokollheft – neueste Tage links. Seitlich wischen für ältere Tage.</p>
+  <div class="tablewrap"><table id="tbl"></table></div>
+  <div class="btnrow">
+    <button class="btn" id="btnShare">Als Text teilen</button>
+    <button class="btn sec" id="btnCsv">CSV exportieren</button>
+  </div>
+</section>
+</main>
+
+<nav class="tabs" id="tabs">
+  <button data-v="heute" class="on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.7s6 6.6 6 11.3a6 6 0 0 1-12 0c0-4.7 6-11.3 6-11.3z"/></svg>Bilanz</button>
+  <button data-v="werte"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg>Werte</button>
+  <button data-v="verlauf"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="M7 15l4-4 3 3 5-6"/></svg>Verlauf</button>
+  <button data-v="tabelle"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M9 4v16"/></svg>Tabelle</button>
+</nav>
+
+<div class="backdrop" id="backdrop"></div>
+
+<div class="sheet" id="addSheet" role="dialog" aria-modal="true">
+  <h3 id="addTitle">Eintrag</h3>
+  <div class="seg" id="addType"></div>
+  <div class="bigin"><input id="addMl" type="number" inputmode="numeric" placeholder="0"><span>ml</span></div>
+  <div class="chips" id="addChips" style="margin-bottom:12px"></div>
+  <div class="row"><label>Uhrzeit</label><input id="addTime" type="time"></div>
+  <div class="row"><label>Notiz</label><input id="addNote" type="text" placeholder="optional"></div>
+  <div class="btnrow"><button class="btn" id="addSave" style="flex:1">Speichern</button><button class="btn sec" id="addCancel">Abbrechen</button></div>
+</div>
+
+<div class="sheet" id="setSheet" role="dialog" aria-modal="true" style="max-height:88vh;overflow:auto">
+  <h3>Einstellungen</h3>
+  <div class="field"><label>Trinkziel pro Tag<small>nach ärztlicher Vorgabe, 0 = aus</small></label><input type="number" inputmode="numeric" id="setGoal"><span class="unit">ml</span></div>
+  <div class="field"><label>Tag beginnt um<small>für 24-Stunden-Sammlung, z. B. 6 Uhr</small></label><input type="number" inputmode="numeric" min="0" max="23" id="setStart"><span class="unit">Uhr</span></div>
+  <div class="field"><label>Drainage in Ausfuhr einrechnen</label><input type="checkbox" id="setDrain" style="width:24px;height:24px"></div>
+  <div class="field"><label>Schnellwerte Einfuhr<small>durch Komma getrennt</small></label><input type="text" id="setQIn" style="width:150px"></div>
+  <div class="field"><label>Schnellwerte Ausfuhr</label><input type="text" id="setQOut" style="width:150px"></div>
+  <div class="stack"><div class="head"><span>Darstellung</span></div><div class="seg" id="themeSeg" style="margin-top:8px"></div></div>
+  <div class="stack">
+    <div class="head"><span>Datensicherung</span></div>
+    <p class="hint">Die Daten liegen nur auf diesem Gerät. Erstelle regelmäßig eine Sicherung.</p>
+    <div class="btnrow">
+      <button class="btn sec" id="btnBackup">Sicherung speichern</button>
+      <button class="btn sec" id="btnRestore">Sicherung laden</button>
+      <input type="file" id="fileRestore" accept="application/json,.json,text/plain" class="sr">
+    </div>
+  </div>
+  <div class="stack">
+    <p class="hint">Diese App ersetzt keine ärztliche Beratung. Halte dich an die Vorgaben deines Transplantationszentrums.</p>
+    <div class="btnrow"><button class="btn danger" id="btnWipe">Alle Daten löschen</button></div>
+  </div>
+  <div class="btnrow"><button class="btn" id="setClose" style="flex:1">Fertig</button></div>
+</div>
+
+<div class="toast" id="toast"><span id="toastTxt"></span><button id="toastBtn"></button></div>
+
+<script>
+"use strict";
+/* ---------- Storage ---------- */
+const HAS_NATIVE = typeof window.Android !== "undefined";
+const KEY = "nierenbilanz.v1";
+const DEFAULT = {
+  entries: [], days: {},
+  settings: { goal: 2500, dayStart: 0, drainInBalance: true, qIn: [100,150,200,250,330,500], qOut: [100,200,300,400,500], theme: "system" }
+};
+function load(){
+  let raw = null;
+  try { raw = HAS_NATIVE ? Android.load() : localStorage.getItem(KEY); } catch(e){}
+  if(!raw) return JSON.parse(JSON.stringify(DEFAULT));
+  try {
+    const d = JSON.parse(raw);
+    d.entries = d.entries || []; d.days = d.days || {};
+    d.settings = Object.assign({}, DEFAULT.settings, d.settings || {});
+    return d;
+  } catch(e){ return JSON.parse(JSON.stringify(DEFAULT)); }
+}
+let S = load();
+function save(){
+  const s = JSON.stringify(S);
+  try { if(HAS_NATIVE) Android.save(s); else localStorage.setItem(KEY, s); } catch(e){ toast("Speichern fehlgeschlagen"); }
+}
+
+/* ---------- Types ---------- */
+const IN_TYPES = [ {id:"trinken",n:"Getränk"}, {id:"essen",n:"Suppe/Essen"}, {id:"infusion",n:"Infusion"} ];
+const OUT_TYPES = [ {id:"urin",n:"Urin"}, {id:"drainage",n:"Drainage"}, {id:"sonst",n:"Erbrechen/Sonst."} ];
+const TYPE_NAME = Object.fromEntries([...IN_TYPES,...OUT_TYPES].map(t=>[t.id,t.n]));
+let curIn = "trinken", curOut = "urin";
+
+/* ---------- Date helpers ---------- */
+const pad = n => String(n).padStart(2,"0");
+function keyOf(date){ return date.getFullYear()+"-"+pad(date.getMonth()+1)+"-"+pad(date.getDate()); }
+function dayKeyOfTs(ts){ return keyOf(new Date(ts - S.settings.dayStart*3600000)); }
+function todayKey(){ return dayKeyOfTs(Date.now()); }
+function parseKey(k){ const [y,m,d]=k.split("-").map(Number); return new Date(y,m-1,d); }
+function addDays(k,n){ const d=parseKey(k); d.setDate(d.getDate()+n); return keyOf(d); }
+const WD = ["So","Mo","Di","Mi","Do","Fr","Sa"];
+function fmtDay(k, long){
+  const d = parseKey(k);
+  if(long) return d.toLocaleDateString("de-DE",{weekday:"long", day:"numeric", month:"long"});
+  return WD[d.getDay()]+" "+pad(d.getDate())+"."+pad(d.getMonth()+1)+".";
+}
+function fmtShort(k){ const d=parseKey(k); return pad(d.getDate())+"."+pad(d.getMonth()+1)+"."; }
+const fmtMl = v => (v<0?"−":"") + Math.abs(Math.round(v)).toLocaleString("de-DE") + " ml";
+const fmtSigned = v => (v>0?"+":v<0?"−":"±") + Math.abs(Math.round(v)).toLocaleString("de-DE") + " ml";
+const fmtNum = (v,dec) => v==null||v==="" ? "" : Number(v).toLocaleString("de-DE",{maximumFractionDigits:dec??2});
+
+let curDay = todayKey();
+
+/* ---------- Aggregation ---------- */
+function entriesOf(k){ return S.entries.filter(e=>dayKeyOfTs(e.t)===k).sort((a,b)=>a.t-b.t); }
+function countsOut(e){ return e.kind==="out" && (e.type!=="drainage" || S.settings.drainInBalance); }
+function totals(k){
+  let inn=0, out=0, urin=0, drain=0, sonst=0;
+  for(const e of entriesOf(k)){
+    if(e.kind==="in") inn+=e.ml;
+    else { if(e.type==="urin") urin+=e.ml; else if(e.type==="drainage") drain+=e.ml; else sonst+=e.ml; if(countsOut(e)) out+=e.ml; }
+  }
+  return {inn, out, bal: inn-out, urin, drain, sonst};
+}
+function dayData(k){ return S.days[k] || (S.days[k] = {}); }
+
+/* ---------- Toast ---------- */
+let toastTimer=null;
+function toast(msg, btn, fn){
+  const t=document.getElementById("toast");
+  document.getElementById("toastTxt").textContent=msg;
+  const b=document.getElementById("toastBtn");
+  b.style.display = btn ? "" : "none"; b.textContent = btn||""; b.onclick = ()=>{ fn&&fn(); t.style.display="none"; };
+  t.style.display="flex"; clearTimeout(toastTimer); toastTimer=setTimeout(()=>t.style.display="none", 4000);
+}
+
+/* ---------- Entries ---------- */
+function tsForDay(k, hhmm){
+  // Build timestamp for selected day + time, respecting day start
+  const [h,m] = hhmm.split(":").map(Number);
+  const d = parseKey(k); d.setHours(h, m, 0, 0);
+  if(h < S.settings.dayStart) d.setDate(d.getDate()+1);
+  return d.getTime();
+}
+function addEntry(kind, type, ml, ts, note){
+  ml = Math.round(Number(ml));
+  if(!(ml>0)) return;
+  if(ts==null) ts = (curDay===todayKey()) ? Date.now() : tsForDay(curDay, "12:00");
+  const e = {id: Date.now().toString(36)+Math.random().toString(36).slice(2,6), t: ts, kind, type, ml};
+  if(note) e.note = note;
+  S.entries.push(e); save(); renderAll();
+  toast((kind==="in"?"Einfuhr ":"Ausfuhr ")+"+"+ml+" ml ("+TYPE_NAME[type]+")", "Rückgängig", ()=>{
+    S.entries = S.entries.filter(x=>x.id!==e.id); save(); renderAll();
+  });
+}
+function delEntry(id){
+  const e = S.entries.find(x=>x.id===id); if(!e) return;
+  S.entries = S.entries.filter(x=>x.id!==id); save(); renderAll();
+  toast("Eintrag gelöscht", "Rückgängig", ()=>{ S.entries.push(e); save(); renderAll(); });
+}
+
+/* ---------- Render: Heute ---------- */
+function renderSeg(el, items, cur, onPick){
+  el.innerHTML = "";
+  for(const it of items){
+    const b=document.createElement("button"); b.textContent=it.n; if(it.id===cur) b.className="on";
+    b.onclick=()=>onPick(it.id); el.appendChild(b);
+  }
+}
+function renderChips(el, vals, cls, onTap, onOther){
+  el.innerHTML="";
+  for(const v of vals){
+    const b=document.createElement("button"); b.className="chip "+cls; b.textContent="+"+v; b.onclick=()=>onTap(v); el.appendChild(b);
+  }
+  const o=document.createElement("button"); o.className="chip ghost"; o.textContent="Andere …"; o.onclick=onOther; el.appendChild(o);
+}
+function renderHeute(){
+  const t = totals(curDay), isToday = curDay===todayKey();
+  document.getElementById("balLbl").textContent = isToday ? "Bilanz heute" : "Bilanz am "+fmtShort(curDay);
+  const bv = document.getElementById("balVal");
+  bv.textContent = fmtSigned(t.bal);
+  bv.style.color = t.bal>0 ? "var(--in)" : t.bal<0 ? "var(--out)" : "var(--text)";
+  document.getElementById("balSub").textContent = t.bal>0 ? "positiv – mehr eingenommen als ausgeschieden" : t.bal<0 ? "negativ – mehr ausgeschieden als eingenommen" : "ausgeglichen";
+  document.getElementById("sumIn").textContent = fmtMl(t.inn);
+  let outTxt = fmtMl(t.out);
+  document.getElementById("sumOut").textContent = outTxt;
+  const g = S.settings.goal, gb=document.getElementById("goalBox");
+  if(g>0){
+    gb.style.display="";
+    document.getElementById("goalBar").style.width = Math.min(100, t.inn/g*100)+"%";
+    document.getElementById("goalTxt").textContent = "Trinkziel "+g.toLocaleString("de-DE")+" ml · "+Math.round(t.inn/g*100)+" %";
+    document.getElementById("goalRest").textContent = t.inn<g ? "noch "+fmtMl(g-t.inn) : "erreicht ✓";
+  } else gb.style.display="none";
+
+  renderSeg(document.getElementById("inType"), IN_TYPES, curIn, id=>{curIn=id; renderHeute();});
+  renderSeg(document.getElementById("outType"), OUT_TYPES, curOut, id=>{curOut=id; renderHeute();});
+  renderChips(document.getElementById("inChips"), S.settings.qIn, "in", v=>addEntry("in",curIn,v), ()=>openAdd("in"));
+  renderChips(document.getElementById("outChips"), S.settings.qOut, "out", v=>addEntry("out",curOut,v), ()=>openAdd("out"));
+
+  const list = document.getElementById("entryList"); list.innerHTML="";
+  const es = entriesOf(curDay).reverse();
+  if(!es.length){ list.innerHTML='<li class="empty" style="display:block">Noch keine Einträge für diesen Tag.</li>'; }
+  for(const e of es){
+    const li=document.createElement("li"); const d=new Date(e.t);
+    const excluded = e.kind==="out" && !countsOut(e);
+    li.innerHTML = `<span class="t num">${pad(d.getHours())}:${pad(d.getMinutes())}</span>
+      <span class="dot ${e.kind}"></span>
+      <span class="w">${TYPE_NAME[e.type]||e.type}${e.note?`<small>${esc(e.note)}</small>`:""}${excluded?`<small>nicht in Bilanz</small>`:""}</span>
+      <span class="a num">${e.kind==="in"?"+":"−"}${e.ml} ml</span>
+      <button class="del" aria-label="Löschen">✕</button>`;
+    li.querySelector(".del").onclick=()=>delEntry(e.id);
+    list.appendChild(li);
+  }
+  chartToday();
+}
+function esc(s){ return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;"}[c])); }
+
+/* ---------- Add sheet ---------- */
+let addKind="in", addTypeSel="trinken";
+function openSheet(id){ document.getElementById("backdrop").style.display="block"; requestAnimationFrame(()=>document.getElementById(id).classList.add("open")); }
+function closeSheets(){ document.querySelectorAll(".sheet").forEach(s=>s.classList.remove("open")); document.getElementById("backdrop").style.display="none"; }
+function openAdd(kind){
+  addKind=kind; addTypeSel = kind==="in"?curIn:curOut;
+  document.getElementById("addTitle").textContent = kind==="in" ? "Einfuhr eintragen" : "Ausfuhr eintragen";
+  const segEl=document.getElementById("addType");
+  const draw=()=>renderSeg(segEl, kind==="in"?IN_TYPES:OUT_TYPES, addTypeSel, id=>{addTypeSel=id; draw();});
+  draw();
+  const inp=document.getElementById("addMl"); inp.value="";
+  const ch=document.getElementById("addChips"); ch.innerHTML="";
+  for(const v of [50,100,250,500]){
+    const b=document.createElement("button"); b.className="chip "+(kind==="in"?"in":"out"); b.textContent="+"+v;
+    b.onclick=()=>{ inp.value = (Number(inp.value)||0)+v; }; ch.appendChild(b);
+  }
+  const now=new Date();
+  document.getElementById("addTime").value = curDay===todayKey() ? pad(now.getHours())+":"+pad(now.getMinutes()) : "12:00";
+  document.getElementById("addNote").value="";
+  openSheet("addSheet");
+  setTimeout(()=>inp.focus(), 250);
+}
+document.getElementById("addSave").onclick=()=>{
+  const ml=Number(document.getElementById("addMl").value);
+  if(!(ml>0)){ toast("Bitte eine Menge eingeben"); return; }
+  const ts = tsForDay(curDay, document.getElementById("addTime").value||"12:00");
+  addEntry(addKind, addTypeSel, ml, ts, document.getElementById("addNote").value.trim());
+  closeSheets();
+};
+document.getElementById("addCancel").onclick=closeSheets;
+document.getElementById("backdrop").onclick=closeSheets;
+
+/* ---------- Render: Werte ---------- */
+const TAGS = ["Übelkeit","Erbrechen","Husten","Durchfall","Fieber","Ödeme","Schwindel","Atemnot","Drainage entfernt","Klammern entfernt","Katheter entfernt"];
+let savedTimer=null;
+function markSaved(){ const s=document.getElementById("savedVitals"); s.textContent="gespeichert ✓"; clearTimeout(savedTimer); savedTimer=setTimeout(()=>s.textContent="",1500); }
+function renderWerte(){
+  const d = dayData(curDay);
+  document.querySelectorAll("#v-werte [data-k]").forEach(inp=>{
+    const v = d[inp.dataset.k]; inp.value = v==null ? "" : (inp.inputMode==="decimal" ? String(v).replace(".",",") : v);
+  });
+  document.getElementById("stuhlVal").textContent = d.stuhl==null ? "–" : d.stuhl;
+  document.querySelectorAll("[data-scale]").forEach(el=>{
+    const k=el.dataset.scale; el.innerHTML="";
+    for(let i=0;i<=10;i++){
+      const b=document.createElement("button"); b.textContent=i; if(d[k]===i) b.className="on";
+      b.onclick=()=>{ const dd=dayData(curDay); dd[k] = dd[k]===i ? undefined : i; cleanDay(curDay); save(); renderWerte(); markSaved(); };
+      el.appendChild(b);
+    }
+  });
+  const tb=document.getElementById("tagBox"); tb.innerHTML="";
+  const tags = d.tags||[];
+  for(const t of TAGS){
+    const b=document.createElement("button"); b.className="tag"+(tags.includes(t)?" on":""); b.textContent=t;
+    b.onclick=()=>{ const dd=dayData(curDay); dd.tags=dd.tags||[]; dd.tags = dd.tags.includes(t)? dd.tags.filter(x=>x!==t) : [...dd.tags,t]; cleanDay(curDay); save(); renderWerte(); };
+    tb.appendChild(b);
+  }
+}
+function cleanDay(k){
+  const d=S.days[k]; if(!d) return;
+  for(const key of Object.keys(d)){ if(d[key]===undefined||d[key]===""||(Array.isArray(d[key])&&!d[key].length)) delete d[key]; }
+  if(!Object.keys(d).length) delete S.days[k];
+}
+document.querySelectorAll("#v-werte [data-k]").forEach(inp=>{
+  inp.addEventListener("change", ()=>{
+    const d=dayData(curDay), k=inp.dataset.k;
+    if(inp.tagName==="TEXTAREA") d[k]=inp.value.trim()||undefined;
+    else {
+      const v = inp.value.trim().replace(",",".");
+      if(v===""){ d[k]=undefined; }
+      else if(!isFinite(Number(v))){ toast("Bitte eine Zahl eingeben"); inp.value = d[k]==null?"":String(d[k]).replace(".",","); return; }
+      else d[k]=Number(v);
+    }
+    cleanDay(curDay); save(); markSaved();
+  });
+});
+document.querySelectorAll("[data-step]").forEach(b=>b.onclick=()=>{
+  const d=dayData(curDay), k=b.dataset.step;
+  let v = d[k]==null ? 0 : d[k] + Number(b.dataset.d);
+  if(d[k]==null && Number(b.dataset.d)>0) v=1;
+  d[k] = Math.max(0,v); cleanDay(curDay); save(); renderWerte(); markSaved();
+});
+
+/* ---------- Charts ---------- */
+const NS="http://www.w3.org/2000/svg";
+function svgEl(tag, attrs, parent){ const e=document.createElementNS(NS,tag); for(const k in attrs) e.setAttribute(k,attrs[k]); if(parent) parent.appendChild(e); return e; }
+function niceMax(v){ if(v<=0) return 100; const p=Math.pow(10,Math.floor(Math.log10(v))); const n=v/p; return (n<=1?1:n<=2?2:n<=2.5?2.5:n<=5?5:10)*p; }
+function ticks(min,max,n){ const step=niceMax((max-min)/n); const out=[]; for(let v=Math.ceil(min/step)*step; v<=max+1e-9; v+=step) out.push(+v.toFixed(6)); return out; }
+function setupTip(box){
+  let tip = box.querySelector(".tip"); if(!tip){ tip=document.createElement("div"); tip.className="tip"; box.appendChild(tip); }
+  return tip;
+}
+function showTip(box, tip, x, y, html, W){
+  const r = box.clientWidth / W; tip.innerHTML=html; tip.style.display="block";
+  let px = x*r; const tw = tip.offsetWidth/2;
+  px = Math.max(tw, Math.min(box.clientWidth - tw, px));
+  tip.style.left=px+"px"; tip.style.top=(y*r-8)+"px";
+}
+function attachHide(box,tip){ box.addEventListener("pointerleave",()=>tip.style.display="none"); }
+
+/* Grouped bars: data=[{label, a, b, tip}] */
+function chartGrouped(box, data){
+  box.innerHTML=""; const W=340, H=200, L=40, R=6, T=10, B=24;
+  const max = niceMax(Math.max(100, ...data.map(d=>Math.max(d.a,d.b))));
+  const svg=svgEl("svg",{viewBox:`0 0 ${W} ${H}`, role:"img", "aria-label":"Einfuhr und Ausfuhr pro Tag"}, box);
+  const g=svgEl("g",{class:"grid"},svg), ax=svgEl("g",{class:"axis"},svg);
+  const y=v=>T+(H-T-B)*(1-v/max);
+  for(const t of ticks(0,max,4)){ svgEl("line",{x1:L,x2:W-R,y1:y(t),y2:y(t)},g); const tx=svgEl("text",{x:L-6,y:y(t)+4,"text-anchor":"end"},ax); tx.textContent=t.toLocaleString("de-DE"); }
+  const n=data.length, slot=(W-L-R)/n, bw=Math.max(2,Math.min(14,(slot-6)/2));
+  const lblEvery = Math.ceil(n/7);
+  const tip=setupTip(box); attachHide(box,tip);
+  data.forEach((d,i)=>{
+    const cx=L+slot*i+slot/2;
+    bar(svg, cx-bw-1, bw, y(d.a), y(0), "var(--in)");
+    bar(svg, cx+1, bw, y(d.b), y(0), "var(--out)");
+    if((n-1-i)%lblEvery===0){ const tx=svgEl("text",{x:cx,y:H-6,"text-anchor":"middle"},ax); tx.textContent=d.label; }
+    const hit=svgEl("rect",{x:L+slot*i,y:T,width:slot,height:H-T-B,fill:"transparent"},svg);
+    hit.addEventListener("pointerenter",()=>showTip(box,tip,cx,Math.min(y(d.a),y(d.b)),d.tip,W));
+    hit.addEventListener("click",()=>showTip(box,tip,cx,Math.min(y(d.a),y(d.b)),d.tip,W));
+  });
+  svgEl("line",{x1:L,x2:W-R,y1:y(0),y2:y(0),class:"zero"},svg);
+}
+function bar(svg, x, w, y1, y0, fill){
+  // rounded top (4px), square at baseline
+  const top=Math.min(y1,y0), bot=Math.max(y1,y0), h=bot-top; if(h<=0.5) return;
+  const r=Math.min(4,w/2,h); const up = y1<y0;
+  const d = up
+    ? `M${x},${bot}V${top+r}Q${x},${top} ${x+r},${top}H${x+w-r}Q${x+w},${top} ${x+w},${top+r}V${bot}Z`
+    : `M${x},${top}V${bot-r}Q${x},${bot} ${x+r},${bot}H${x+w-r}Q${x+w},${bot} ${x+w},${bot-r}V${top}Z`;
+  svgEl("path",{d, fill},svg);
+}
+/* Diverging bars for balance */
+function chartBalance(box, data){
+  box.innerHTML=""; const W=340,H=180,L=46,R=6,T=10,B=24;
+  const m = niceMax(Math.max(100, ...data.map(d=>Math.abs(d.v))));
+  const svg=svgEl("svg",{viewBox:`0 0 ${W} ${H}`, role:"img","aria-label":"Tagesbilanz"},box);
+  const g=svgEl("g",{class:"grid"},svg), ax=svgEl("g",{class:"axis"},svg);
+  const y=v=>T+(H-T-B)*(m-v)/(2*m);
+  for(const t of ticks(-m,m,4)){ svgEl("line",{x1:L,x2:W-R,y1:y(t),y2:y(t)},g); const tx=svgEl("text",{x:L-6,y:y(t)+4,"text-anchor":"end"},ax); tx.textContent=(t>0?"+":"")+t; }
+  const n=data.length, slot=(W-L-R)/n, bw=Math.max(3,Math.min(22,slot-4)), lblEvery=Math.ceil(n/7);
+  const tip=setupTip(box); attachHide(box,tip);
+  data.forEach((d,i)=>{
+    const cx=L+slot*i+slot/2;
+    if(d.has) bar(svg, cx-bw/2, bw, y(d.v), y(0), d.v>=0?"var(--in)":"var(--out)");
+    if((n-1-i)%lblEvery===0){ const tx=svgEl("text",{x:cx,y:H-6,"text-anchor":"middle"},ax); tx.textContent=d.label; }
+    const hit=svgEl("rect",{x:L+slot*i,y:T,width:slot,height:H-T-B,fill:"transparent"},svg);
+    const show=()=>showTip(box,tip,cx,Math.min(y(d.v),y(0)),d.tip,W);
+    hit.addEventListener("pointerenter",show); hit.addEventListener("click",show);
+  });
+  svgEl("line",{x1:L,x2:W-R,y1:y(0),y2:y(0),class:"zero"},svg);
+}
+/* Line chart: series=[{color, pts:[{x,y}], name}], xs numeric; opts {xMin,xMax,xFmt,yFmt,step,yMin} */
+function chartLine(box, series, o){
+  box.innerHTML=""; const W=340,H=190,L=42,R=10,T=12,B=24;
+  const all = series.flatMap(s=>s.pts.map(p=>p.y));
+  if(!all.length){ box.innerHTML='<div class="empty">Noch keine Werte in diesem Zeitraum.</div>'; return; }
+  let lo = o.yMin!=null ? o.yMin : Math.min(...all), hi = Math.max(...all);
+  if(o.yMin==null){ const pad=(hi-lo)*0.15 || Math.abs(hi)*0.05 || 1; lo-=pad; hi+=pad; }
+  else { hi = niceMax(Math.max(hi, 1)); }
+  const tk = ticks(lo,hi,4); if(o.yMin==null){ lo=Math.min(lo,tk[0]); hi=Math.max(hi,tk[tk.length-1]); }
+  const svg=svgEl("svg",{viewBox:`0 0 ${W} ${H}`, role:"img","aria-label":o.label||"Verlauf"},box);
+  const g=svgEl("g",{class:"grid"},svg), ax=svgEl("g",{class:"axis"},svg);
+  const x=v=>L+(W-L-R)*(v-o.xMin)/((o.xMax-o.xMin)||1), y=v=>T+(H-T-B)*(1-(v-lo)/((hi-lo)||1));
+  for(const t of ticks(lo,hi,4)){ if(t<lo||t>hi) continue; svgEl("line",{x1:L,x2:W-R,y1:y(t),y2:y(t)},g); const tx=svgEl("text",{x:L-6,y:y(t)+4,"text-anchor":"end"},ax); tx.textContent=o.yFmt?o.yFmt(t):fmtNum(t,1); }
+  (o.xTicks||[]).forEach(xt=>{ const tx=svgEl("text",{x:x(xt.v),y:H-6,"text-anchor":"middle"},ax); tx.textContent=xt.l; });
+  for(const s of series){
+    if(!s.pts.length) continue;
+    let d="";
+    s.pts.forEach((p,i)=>{
+      if(o.step && i>0) d+=`H${x(p.x)}V${y(p.y)}`; else d+=(i?"L":"M")+x(p.x)+","+y(p.y);
+    });
+    if(o.step && o.extendTo!=null){ d+=`H${x(o.extendTo)}`; }
+    svgEl("path",{d,fill:"none",stroke:s.color,"stroke-width":2,"stroke-linejoin":"round","stroke-linecap":"round"},svg);
+    if(!o.step || s.pts.length<=1) s.pts.forEach(p=>svgEl("circle",{cx:x(p.x),cy:y(p.y),r:4,fill:s.color,stroke:"var(--surface)","stroke-width":2},svg));
+  }
+  // hover crosshair
+  const tip=setupTip(box); attachHide(box,tip);
+  const cross=svgEl("line",{y1:T,y2:H-B,stroke:"var(--text-3)","stroke-width":1,"stroke-dasharray":"3 3",visibility:"hidden"},svg);
+  const ov=svgEl("rect",{x:L,y:T,width:W-L-R,height:H-T-B,fill:"transparent"},svg);
+  const move=ev=>{
+    const rect=svg.getBoundingClientRect(); const px=(ev.clientX-rect.left)*W/rect.width;
+    const xv=o.xMin+(px-L)/(W-L-R)*(o.xMax-o.xMin);
+    const parts=[]; let ty=H;
+    for(const s of series){
+      if(!s.pts.length) continue;
+      let best;
+      if(o.step){ for(const p of s.pts){ if(p.x<=xv) best=p; } if(!best) best={x:xv,y:0}; }
+      else best=s.pts.reduce((a,b)=>Math.abs(b.x-xv)<Math.abs(a.x-xv)?b:a);
+      parts.push(`<span style="color:${s.tipColor||"inherit"}">●</span> ${s.name}: <b>${o.yFmt?o.yFmt(best.y):fmtNum(best.y,2)}</b>`);
+      ty=Math.min(ty,y(best.y));
+    }
+    const snapX = o.step ? xv : (series[0].pts.reduce((a,b)=>Math.abs(b.x-xv)<Math.abs(a.x-xv)?b:a).x);
+    cross.setAttribute("x1",x(snapX)); cross.setAttribute("x2",x(snapX)); cross.setAttribute("visibility","visible");
+    showTip(box,tip,x(snapX),ty,`<div>${o.xFmt(snapX)}</div>`+parts.join("<br>"),W);
+  };
+  ov.addEventListener("pointermove",move); ov.addEventListener("pointerdown",move);
+  box.addEventListener("pointerleave",()=>cross.setAttribute("visibility","hidden"));
+}
+
+function chartToday(){
+  const box=document.getElementById("chToday");
+  const es=entriesOf(curDay);
+  const start=parseKey(curDay).getTime()+S.settings.dayStart*3600000, end=start+24*3600000;
+  const now = curDay===todayKey() ? Date.now() : end;
+  const xs = h=>start+h*3600000;
+  let ci=0, co=0; const pin=[{x:start,y:0}], pout=[{x:start,y:0}];
+  for(const e of es){ if(e.kind==="in"){ ci+=e.ml; pin.push({x:e.t,y:ci}); } else if(countsOut(e)){ co+=e.ml; pout.push({x:e.t,y:co}); } }
+  const xTicks=[]; for(let h=0;h<=24;h+=6){ xTicks.push({v:xs(h), l:pad((S.settings.dayStart+h)%24)+":00"}); }
+  if(!es.length){ box.innerHTML='<div class="empty">Sobald du etwas einträgst, erscheint hier der Verlauf.</div>'; return; }
+  chartLine(box, [
+    {name:"Einfuhr", color:"var(--in)", tipColor:"var(--in)", pts:pin},
+    {name:"Ausfuhr", color:"var(--out)", tipColor:"var(--out)", pts:pout}
+  ], {xMin:start, xMax:end, step:true, extendTo:Math.min(now,end), yMin:0, xTicks,
+      xFmt:v=>{const d=new Date(v);return pad(d.getHours())+":"+pad(d.getMinutes())+" Uhr";}, yFmt:v=>Math.round(v).toLocaleString("de-DE")+" ml", label:"Kumulierte Einfuhr und Ausfuhr"});
+}
+
+/* ---------- Render: Verlauf ---------- */
+let range = 14;
+const METRICS = [
+  {k:"gewicht", n:"Gewicht (kg)", dec:1},
+  {k:"krea", n:"Kreatinin (mg/dl)", dec:2},
+  {k:"bd", n:"Blutdruck morgens (mmHg)", dec:0},
+  {k:"bdA", n:"Blutdruck abends (mmHg)", dec:0},
+  {k:"temp", n:"Temperatur (°C)", dec:1},
+  {k:"bz", n:"Blutzucker nüchtern (mg/dl)", dec:0},
+  {k:"urin", n:"Urinmenge (ml)", dec:0},
+  {k:"drain", n:"Fördermenge Drainage (ml)", dec:0},
+  {k:"schmerz", n:"Schmerzen (0–10)", dec:0},
+  {k:"befinden", n:"Allgemeinbefinden (0–10)", dec:0},
+  {k:"kalium", n:"Kalium (mmol/l)", dec:1},
+  {k:"phosphat", n:"Phosphat (mg/dl)", dec:1},
+  {k:"hb", n:"Hämoglobin (g/dl)", dec:1},
+  {k:"tac", n:"Tacrolimus-Spiegel (ng/ml)", dec:1}
+];
+let metric="gewicht";
+function rangeKeys(){ const out=[]; const t=todayKey(); for(let i=range-1;i>=0;i--) out.push(addDays(t,-i)); return out; }
+function renderVerlauf(){
+  renderSeg(document.getElementById("rangeSeg"), [{id:7,n:"7 Tage"},{id:14,n:"14 Tage"},{id:30,n:"30 Tage"},{id:90,n:"90 Tage"}], range, id=>{range=id; renderVerlauf();});
+  const keys=rangeKeys();
+  const daily = keys.map(k=>{ const t=totals(k); return {label:fmtShort(k), a:t.inn, b:t.out,
+    tip:`<div>${fmtDay(k)}</div><span style="color:var(--in)">●</span> Einfuhr <b>${fmtMl(t.inn)}</b><br><span style="color:var(--out)">●</span> Ausfuhr <b>${fmtMl(t.out)}</b><br>Bilanz <b>${fmtSigned(t.bal)}</b>`}; });
+  chartGrouped(document.getElementById("chDaily"), daily);
+  chartBalance(document.getElementById("chBal"), keys.map(k=>{ const t=totals(k); return {label:fmtShort(k), v:t.bal, has:t.inn||t.out,
+    tip:`<div>${fmtDay(k)}</div>Bilanz <b>${fmtSigned(t.bal)}</b>`}; }));
+  const sel=document.getElementById("metricSel");
+  if(!sel.options.length){ METRICS.forEach(m=>{const o=document.createElement("option");o.value=m.k;o.textContent=m.n;sel.appendChild(o);}); sel.onchange=()=>{metric=sel.value; renderVerlauf();}; }
+  sel.value=metric;
+  const m=METRICS.find(x=>x.k===metric);
+  const xMin=parseKey(keys[0]).getTime(), xMax=parseKey(keys[keys.length-1]).getTime();
+  const step=Math.ceil(keys.length/6); const xTicks=keys.filter((k,i)=>(keys.length-1-i)%step===0).map(k=>({v:parseKey(k).getTime(), l:fmtShort(k)}));
+  let series;
+  if(metric==="bd"||metric==="bdA"){
+    const s=metric==="bd"?"bdMs":"bdAs", di=metric==="bd"?"bdMd":"bdAd";
+    series=[
+      {name:"systolisch", color:"var(--in)", tipColor:"var(--in)", pts:keys.filter(k=>S.days[k]&&S.days[k][s]!=null).map(k=>({x:parseKey(k).getTime(),y:S.days[k][s]}))},
+      {name:"diastolisch", color:"var(--out)", tipColor:"var(--out)", pts:keys.filter(k=>S.days[k]&&S.days[k][di]!=null).map(k=>({x:parseKey(k).getTime(),y:S.days[k][di]}))}
+    ];
+  } else if(metric==="urin"||metric==="drain"){
+    series=[{name:m.n.split(" (")[0], color:"var(--out)", pts:keys.map(k=>({k,t:totals(k)})).filter(o=>o.t[metric]>0).map(o=>({x:parseKey(o.k).getTime(), y:o.t[metric]}))}];
+  } else {
+    series=[{name:m.n.split(" (")[0], color:"var(--in)", pts:keys.filter(k=>S.days[k]&&S.days[k][metric]!=null).map(k=>({x:parseKey(k).getTime(),y:S.days[k][metric]}))}];
+  }
+  chartLine(document.getElementById("chMetric"), series, {xMin, xMax, xTicks, xFmt:v=>fmtDay(keyOf(new Date(v))), yFmt:v=>fmtNum(v,m.dec), label:m.n,
+    yMin: (metric==="schmerz"||metric==="befinden")?0:null});
+}
+
+/* ---------- Render: Tabelle ---------- */
+function tableRows(){
+  return [
+    ["Datum", k=>fmtDay(k)],
+    ["Einfuhr (ml)", k=>{const t=totals(k);return t.inn||"";}],
+    ["Ausfuhr (ml, 24 h)", k=>{const t=totals(k);return t.out||"";}],
+    ["Bilanz (ml)", k=>{const t=totals(k);return (t.inn||t.out)? fmtSigned(t.bal).replace(" ml",""):"";}],
+    ["davon Urin (ml)", k=>totals(k).urin||""],
+    ["Gewicht (kg)", k=>fmtNum(d(k).gewicht,1)],
+    ["Schmerzen (0–10)", k=>d(k).schmerz??""],
+    ["Blutdruck morgens", k=>bp(d(k).bdMs,d(k).bdMd)],
+    ["Blutdruck abends", k=>bp(d(k).bdAs,d(k).bdAd)],
+    ["Temperatur (°C)", k=>fmtNum(d(k).temp,1)],
+    ["Allgemeinbefinden (0–10)", k=>d(k).befinden??""],
+    ["Stuhlgang", k=>d(k).stuhl??""],
+    ["Blutzucker nüchtern", k=>fmtNum(d(k).bz,0)],
+    ["Fördermenge Drainage (ml)", k=>totals(k).drain||""],
+    ["Besonderheiten", k=>[...(d(k).tags||[]), d(k).notiz].filter(Boolean).join(", "), "note"],
+    ["Kreatinin (mg/dl)", k=>fmtNum(d(k).krea,2)],
+    ["Kalium (mmol/l)", k=>fmtNum(d(k).kalium,1)],
+    ["Phosphat (mg/dl)", k=>fmtNum(d(k).phosphat,1)],
+    ["Hb (g/dl)", k=>fmtNum(d(k).hb,1)],
+    ["Tacrolimus (ng/ml)", k=>fmtNum(d(k).tac,1)]
+  ];
+  function d(k){ return S.days[k]||{}; }
+  function bp(a,b){ return a||b ? (a??"?")+"/"+(b??"?") : ""; }
+}
+function dataKeys(){
+  const set=new Set(Object.keys(S.days)); S.entries.forEach(e=>set.add(dayKeyOfTs(e.t))); set.add(todayKey());
+  return [...set].sort().reverse();
+}
+function renderTabelle(){
+  const keys=dataKeys().slice(0,60), rows=tableRows(), tbl=document.getElementById("tbl");
+  let h="<thead><tr><th>Datum</th>"+keys.map(k=>`<th>${fmtDay(k)}</th>`).join("")+"</tr></thead><tbody>";
+  for(const r of rows.slice(1)){ h+=`<tr><td>${r[0]}</td>`+keys.map(k=>`<td class="${r[2]||""}">${esc(r[1](k))}</td>`).join("")+"</tr>"; }
+  tbl.innerHTML=h+"</tbody>";
+}
+function csv(){
+  const keys=dataKeys().reverse(), rows=tableRows();
+  const q=v=>{v=String(v??""); return /[;"\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v;};
+  const lines=[rows.map(r=>q(r[0])).join(";")];
+  for(const k of keys) lines.push(rows.map((r,i)=>q(i===0?k:r[1](k))).join(";"));
+  lines.push(""); lines.push("Einzeleinträge"); lines.push("Zeitpunkt;Art;Typ;Menge (ml);Notiz");
+  for(const e of [...S.entries].sort((a,b)=>a.t-b.t)){ const dt=new Date(e.t); lines.push([keyOf(dt)+" "+pad(dt.getHours())+":"+pad(dt.getMinutes()), e.kind==="in"?"Einfuhr":"Ausfuhr", TYPE_NAME[e.type], e.ml, e.note||""].map(q).join(";")); }
+  return "﻿"+lines.join("\n");
+}
+function shareText(){
+  const keys=dataKeys().slice(0,7); const rows=tableRows();
+  let s="Flüssigkeitsbilanz / Tagesprotokoll\n";
+  for(const k of keys){
+    s+="\n"+fmtDay(k,true)+"\n";
+    for(const r of rows.slice(1)){ const v=r[1](k); if(v!==""&&v!=null) s+="  "+r[0]+": "+v+"\n"; }
+  }
+  return s;
+}
+function saveFile(name, mime, content){
+  if(HAS_NATIVE){ const r=Android.saveFile(name, mime, content); toast(r||"Gespeichert"); return; }
+  const a=document.createElement("a"); a.href=URL.createObjectURL(new Blob([content],{type:mime})); a.download=name; a.click();
+}
+document.getElementById("btnShare").onclick=()=>{ const t=shareText(); if(HAS_NATIVE) Android.share("Flüssigkeitsbilanz", t); else if(navigator.share) navigator.share({text:t}); else { navigator.clipboard&&navigator.clipboard.writeText(t); toast("In Zwischenablage kopiert"); } };
+document.getElementById("btnCsv").onclick=()=>saveFile("bilanz-"+todayKey()+".csv","text/csv",csv());
+
+/* ---------- Settings ---------- */
+function applyTheme(){
+  let th=S.settings.theme;
+  if(th==="system"){ let dark=false; try{ dark = HAS_NATIVE ? Android.isDark() : matchMedia("(prefers-color-scheme: dark)").matches; }catch(e){} th = dark?"dark":"light"; }
+  document.documentElement.dataset.theme=th;
+  try{ if(HAS_NATIVE) Android.setBars(th==="dark"); }catch(e){}
+}
+function openSettings(){
+  const st=S.settings;
+  document.getElementById("setGoal").value=st.goal;
+  document.getElementById("setStart").value=st.dayStart;
+  document.getElementById("setDrain").checked=st.drainInBalance;
+  document.getElementById("setQIn").value=st.qIn.join(", ");
+  document.getElementById("setQOut").value=st.qOut.join(", ");
+  const drawTheme=()=>renderSeg(document.getElementById("themeSeg"),[{id:"system",n:"System"},{id:"light",n:"Hell"},{id:"dark",n:"Dunkel"}],st.theme,id=>{st.theme=id;save();applyTheme();drawTheme();});
+  drawTheme();
+  openSheet("setSheet");
+}
+const parseList=s=>s.split(/[,; ]+/).map(Number).filter(v=>v>0).slice(0,8);
+function commitSettings(){
+  const st=S.settings;
+  st.goal=Math.max(0,Number(document.getElementById("setGoal").value)||0);
+  const ds=Number(document.getElementById("setStart").value); st.dayStart = ds>=0&&ds<=23 ? Math.floor(ds) : 0;
+  st.drainInBalance=document.getElementById("setDrain").checked;
+  const qi=parseList(document.getElementById("setQIn").value), qo=parseList(document.getElementById("setQOut").value);
+  if(qi.length) st.qIn=qi; if(qo.length) st.qOut=qo;
+  save(); curDay=todayKey(); renderAll();
+}
+document.getElementById("btnSettings").onclick=openSettings;
+document.getElementById("setClose").onclick=()=>{ commitSettings(); closeSheets(); };
+document.getElementById("btnBackup").onclick=()=>saveFile("bilanz-sicherung-"+todayKey()+".json","application/json",JSON.stringify(S,null,1));
+document.getElementById("btnRestore").onclick=()=>document.getElementById("fileRestore").click();
+document.getElementById("fileRestore").onchange=ev=>{
+  const f=ev.target.files[0]; if(!f) return;
+  const rd=new FileReader(); rd.onload=()=>{
+    try{ const d=JSON.parse(rd.result); if(!Array.isArray(d.entries)||typeof d.days!=="object") throw 0;
+      if(!confirm("Sicherung laden? Die aktuellen Daten werden ersetzt.")) return;
+      d.settings=Object.assign({},DEFAULT.settings,d.settings||{}); S=d; save(); applyTheme(); renderAll(); closeSheets(); toast("Sicherung geladen");
+    }catch(e){ toast("Datei ist keine gültige Sicherung"); }
+  }; rd.readAsText(f); ev.target.value="";
+};
+document.getElementById("btnWipe").onclick=()=>{
+  if(!confirm("Wirklich ALLE Daten löschen? Das kann nicht rückgängig gemacht werden.")) return;
+  S=JSON.parse(JSON.stringify(DEFAULT)); save(); applyTheme(); renderAll(); closeSheets(); toast("Alle Daten gelöscht");
+};
+
+/* ---------- Navigation ---------- */
+let view="heute";
+const TITLES={heute:"Bilanz",werte:"Tageswerte",verlauf:"Verlauf",tabelle:"Tabelle"};
+document.querySelectorAll("#tabs button").forEach(b=>b.onclick=()=>{ view=b.dataset.v; renderAll(); window.scrollTo(0,0); });
+document.getElementById("prevDay").onclick=()=>{ curDay=addDays(curDay,-1); renderAll(); };
+document.getElementById("nextDay").onclick=()=>{ if(curDay<todayKey()){ curDay=addDays(curDay,1); renderAll(); } };
+function renderAll(){
+  document.querySelectorAll("#tabs button").forEach(b=>b.classList.toggle("on", b.dataset.v===view));
+  document.querySelectorAll("section.view").forEach(s=>s.classList.toggle("active", s.id==="v-"+view));
+  document.getElementById("title").textContent=TITLES[view];
+  const dn=document.getElementById("daynav"); dn.style.display = (view==="heute"||view==="werte") ? "" : "none";
+  const isToday=curDay===todayKey();
+  document.getElementById("dayLabel").innerHTML = (isToday?"Heute":fmtDay(curDay,true).split(",")[0]) + `<small>${fmtDay(curDay,true)}</small>`;
+  document.getElementById("nextDay").disabled = isToday;
+  if(view==="heute") renderHeute();
+  if(view==="werte") renderWerte();
+  if(view==="verlauf") renderVerlauf();
+  if(view==="tabelle") renderTabelle();
+}
+// Android back button hook
+window.onBack = function(){
+  if(document.querySelector(".sheet.open")){ closeSheets(); return true; }
+  if(view!=="heute"){ view="heute"; renderAll(); return true; }
+  return false;
+};
+// re-render when app returns to foreground (day may have changed)
+let lastToday=todayKey();
+document.addEventListener("visibilitychange",()=>{ if(!document.hidden){ const t=todayKey(); if(t!==lastToday){ if(curDay===lastToday) curDay=t; lastToday=t; } applyTheme(); renderAll(); } });
+window.addEventListener("resize",()=>{ if(view==="verlauf"||view==="heute") renderAll(); });
+
+applyTheme(); renderAll();
+</script>
+</body>
+</html>
