@@ -339,6 +339,8 @@ nav.tabs button.on{color:var(--brand);font-weight:600}
 <div class="sheet" id="setSheet" role="dialog" aria-modal="true" style="max-height:88vh;overflow:auto">
   <h3>Einstellungen</h3>
   <div class="field"><label>Name für Berichte<small>optional</small></label><input type="text" id="setName" style="width:150px"></div>
+  <div class="field"><label>Geburtsdatum<small>optional</small></label><input type="date" id="setBirth" style="width:150px;padding:10px;border-radius:10px;border:1px solid var(--line);background:var(--surface-2)"></div>
+  <div class="field"><label>Fallnummer<small>optional, z. B. aus dem Krankenhaus</small></label><input type="text" id="setCase" style="width:150px"></div>
   <div class="field"><label>Transplantation am<small>optional, für „Tag X nach Tx“</small></label><input type="date" id="setTx" style="width:150px;padding:10px;border-radius:10px;border:1px solid var(--line);background:var(--surface-2)"></div>
   <div class="field"><label>Trinkziel pro Tag<small>nach ärztlicher Vorgabe, 0 = aus</small></label><input type="number" inputmode="numeric" id="setGoal"><span class="unit">ml</span></div>
   <div class="field"><label>Tag beginnt um<small>für 24-Stunden-Sammlung, z. B. 6 Uhr</small></label><input type="number" inputmode="numeric" min="0" max="23" id="setStart"><span class="unit">Uhr</span></div>
@@ -371,7 +373,7 @@ const HAS_NATIVE = typeof window.Android !== "undefined";
 const KEY = "nierenbilanz.v1";
 const DEFAULT = {
   entries: [], days: {},
-  settings: { goal: 2500, dayStart: 0, drainInBalance: true, qIn: [100,150,200,250,330,500], qOut: [100,200,300,400,500], theme: "system", name: "", txDate: "" }
+  settings: { goal: 2500, dayStart: 0, drainInBalance: true, qIn: [100,150,200,250,330,500], qOut: [100,200,300,400,500], theme: "system", name: "", birthDate: "", caseNo: "", txDate: "" }
 };
 function load(){
   let raw = null;
@@ -841,6 +843,8 @@ function csv(){
 function shareText(){
   const keys=dataKeys().slice(0,7); const rows=tableRows();
   let s="Flüssigkeitsbilanz / Tagesprotokoll\n";
+  const st=S.settings;
+  if(st.name||st.birthDate||st.caseNo) s+=[st.name, st.birthDate?"geb. "+parseKey(st.birthDate).toLocaleDateString("de-DE"):"", st.caseNo?"Fallnr. "+st.caseNo:""].filter(Boolean).join(", ")+"\n";
   for(const k of keys){
     s+="\n"+fmtDay(k,true)+"\n";
     for(const r of rows.slice(1)){ const v=r[1](k); if(v!==""&&v!=null) s+="  "+r[0]+": "+v+"\n"; }
@@ -948,6 +952,13 @@ td.note{text-align:left;font-size:8.3pt}
 function balCell(t){ if(!(t.inn||t.out)) return '<td></td>'; return `<td class="${t.bal>0?"pos":t.bal<0?"neg":""}">${fmtSigned(t.bal).replace(" ml","")}</td>`; }
 const n0 = v => v ? v.toLocaleString("de-DE") : "";
 function bpTxt(a,b){ return a||b ? (a??"?")+"/"+(b??"?") : ""; }
+function patientLine(){
+  const st=S.settings, parts=[];
+  if(st.name) parts.push(`<b>${esc(st.name)}</b>`);
+  if(st.birthDate) parts.push("geb. "+parseKey(st.birthDate).toLocaleDateString("de-DE",{day:"2-digit",month:"2-digit",year:"numeric"}));
+  if(st.caseNo) parts.push("Fallnr. "+esc(st.caseNo));
+  return parts.length ? `<div class="who">${parts.join(" · ")}</div>` : "";
+}
 function buildReport(kind){
   const keys=reportKeys(), dk=keys.filter(hasData);
   const D=k=>S.days[k]||{};
@@ -969,7 +980,7 @@ function buildReport(kind){
   const tile=(l,v,s)=>`<div class="tile"><div class="l">${l}</div><div class="v">${v}</div><div class="s">${s||"&nbsp;"}</div></div>`;
   let h=`<!doctype html><html lang="de"><head><meta charset="utf-8"><title>${title}</title><style>${REPORT_CSS}</style></head><body>`;
   h+=`<div class="head"><div><h1>Flüssigkeitsbilanz · ${title}</h1>
-    ${S.settings.name?`<div class="who"><b>${esc(S.settings.name)}</b></div>`:""}
+    ${patientLine()}
     <div class="muted">${range}${txTxt?"<br>"+txTxt:""}</div></div>
     <div class="meta">Erstellt am ${created}<br>Bilanztag beginnt um ${pad(S.settings.dayStart)}:00 Uhr<br>Drainage ${S.settings.drainInBalance?"in":"nicht in"} Ausfuhr enthalten</div></div>`;
 
@@ -1074,6 +1085,8 @@ function openSettings(){
   const st=S.settings;
   document.getElementById("setGoal").value=st.goal;
   document.getElementById("setName").value=st.name||"";
+  document.getElementById("setBirth").value=st.birthDate||"";
+  document.getElementById("setCase").value=st.caseNo||"";
   document.getElementById("setTx").value=st.txDate||"";
   document.getElementById("setStart").value=st.dayStart;
   document.getElementById("setDrain").checked=st.drainInBalance;
@@ -1088,6 +1101,8 @@ function commitSettings(){
   const st=S.settings;
   st.goal=Math.max(0,Number(document.getElementById("setGoal").value)||0);
   st.name=document.getElementById("setName").value.trim();
+  st.birthDate=document.getElementById("setBirth").value||"";
+  st.caseNo=document.getElementById("setCase").value.trim();
   st.txDate=document.getElementById("setTx").value||"";
   const ds=Number(document.getElementById("setStart").value); st.dayStart = ds>=0&&ds<=23 ? Math.floor(ds) : 0;
   st.drainInBalance=document.getElementById("setDrain").checked;

@@ -8,8 +8,8 @@ import argparse, os, shutil, struct, subprocess, sys, tempfile, zipfile
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 APP = os.path.join(ROOT, "app")
-VERSION_CODE = 2
-VERSION_NAME = "1.1"
+VERSION_CODE = 3
+VERSION_NAME = "1.2"
 PKG = "de.bilanz.app"
 
 # ---------------------------------------------------------------- resources.arsc
