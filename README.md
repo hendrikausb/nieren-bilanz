@@ -3,7 +3,7 @@
 Eine einfache App zum Protokollieren von Einfuhr und Ausfuhr nach einer Nierentransplantation. Sie enthält dazu die Tageswerte aus dem Protokollheft („Datenerfassung“).
 
 ## Installation
-1. `dist/Nieren-Bilanz-1.0.apk` aufs Handy kopieren (z. B. per Mail, Google Drive oder USB).
+1. `dist/Nieren-Bilanz-1.1.apk` aufs Handy kopieren (z. B. per Mail, Google Drive oder USB).
 2. Die Datei antippen. Beim ersten Mal fragt Android, ob Installationen aus dieser Quelle erlaubt werden sollen. Das einmal bestätigen.
 3. Wenn Play Protect warnt („unbekannte App“), auf „Trotzdem installieren“ tippen. Die App ist nicht im Play Store, deshalb kommt diese Warnung.
 
@@ -16,7 +16,11 @@ Voraussetzung: Android 8.0 oder neuer. Die App braucht kein Internet und keine B
 - **Werte** (aus der Tabelle im Heft): Gewicht, Blutdruck morgens und abends, Temperatur, Blutzucker nüchtern, Stuhlgang, Schmerzen und Allgemeinbefinden (Skala 0–10). Dazu Besonderheiten zum Antippen (Übelkeit, Husten, Drainage oder Klammern entfernt …) und Laborwerte (Kreatinin, Kalium, Phosphat, Hb, optional Tacrolimus).
 - **Verlauf**: Graphen für 7, 14, 30 oder 90 Tage: Einfuhr und Ausfuhr pro Tag, die Tagesbilanz und jeder andere Wert (z. B. Gewicht, Kreatinin, Blutdruck).
 - **Tabelle**: Alle Tage im Aufbau wie im Heft. Man kann sie als Text teilen (z. B. per WhatsApp oder E-Mail an das Transplantationszentrum) oder als CSV für Excel speichern.
-- **Einstellungen** (Zahnrad): Trinkziel, Uhrzeit für den Tagesbeginn (für die 24-Stunden-Sammlung, z. B. 6 Uhr), ob die Drainage zur Ausfuhr zählt, eigene Schnellwerte, Hell/Dunkel, Datensicherung speichern und laden.
+- **PDF-Berichte** (im Tab „Tabelle“): Zeitraum wählen (7, 14 oder 30 Tage oder alles), dann einen der beiden Berichte erstellen. Im Druckdialog „Als PDF speichern“ wählen, das PDF lässt sich danach teilen.
+  - *Kurzbericht*: 1–2 Seiten mit Durchschnittswerten, Graphen für Einfuhr/Ausfuhr und Bilanz und einer Tagesübersicht (Bilanz, Gewicht, Blutdruck, Temperatur, Kreatinin, Besonderheiten).
+  - *Ausführlicher Bericht*: zusätzlich Verlaufsgraphen für alle erfassten Werte, Tabellen für Bilanz, Vitalwerte und Laborwerte, die Besonderheiten und jeder einzelne Eintrag mit Uhrzeit.
+  - Beispiele: `docs/beispiel-kurzbericht.pdf` und `docs/beispiel-ausfuehrlich.pdf` (mit erfundenen Daten).
+- **Einstellungen** (Zahnrad): Name und Transplantationsdatum für die Berichte (zeigt dann „Tag X nach Tx“), Trinkziel, Uhrzeit für den Tagesbeginn (für die 24-Stunden-Sammlung, z. B. 6 Uhr), ob die Drainage zur Ausfuhr zählt, eigene Schnellwerte, Hell/Dunkel, Datensicherung speichern und laden.
 
 Die Daten bleiben nur auf dem Handy (App-Speicher). Mach regelmäßig eine Sicherung, sie landet im Ordner „Downloads“.
 

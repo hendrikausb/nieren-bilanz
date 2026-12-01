@@ -298,10 +298,20 @@ nav.tabs button.on{color:var(--brand);font-weight:600}
 
 <!-- TABELLE -->
 <section class="view" id="v-tabelle">
+  <div class="card">
+    <h2>Bericht als PDF</h2>
+    <div class="seg" id="repRange"></div>
+    <p class="hint" id="repInfo" style="margin:0 0 12px"></p>
+    <div class="btnrow" style="margin-top:0">
+      <button class="btn" id="btnRepShort" style="flex:1">Kurzbericht</button>
+      <button class="btn" id="btnRepLong" style="flex:1">Ausführlicher Bericht</button>
+    </div>
+    <p class="hint" style="margin:10px 0 0"><b>Kurzbericht:</b> 1–2 Seiten mit Durchschnittswerten, Graph und Tagesübersicht. <b>Ausführlich:</b> zusätzlich Verlaufsgraphen, alle Vital- und Laborwerte, Besonderheiten und jeder einzelne Eintrag.<br>Im Druckdialog oben „Als PDF speichern“ wählen.</p>
+  </div>
   <p class="hint">Übersicht wie im Protokollheft – neueste Tage links. Seitlich wischen für ältere Tage.</p>
   <div class="tablewrap"><table id="tbl"></table></div>
   <div class="btnrow">
-    <button class="btn" id="btnShare">Als Text teilen</button>
+    <button class="btn sec" id="btnShare">Als Text teilen</button>
     <button class="btn sec" id="btnCsv">CSV exportieren</button>
   </div>
 </section>
@@ -328,6 +338,8 @@ nav.tabs button.on{color:var(--brand);font-weight:600}
 
 <div class="sheet" id="setSheet" role="dialog" aria-modal="true" style="max-height:88vh;overflow:auto">
   <h3>Einstellungen</h3>
+  <div class="field"><label>Name für Berichte<small>optional</small></label><input type="text" id="setName" style="width:150px"></div>
+  <div class="field"><label>Transplantation am<small>optional, für „Tag X nach Tx“</small></label><input type="date" id="setTx" style="width:150px;padding:10px;border-radius:10px;border:1px solid var(--line);background:var(--surface-2)"></div>
   <div class="field"><label>Trinkziel pro Tag<small>nach ärztlicher Vorgabe, 0 = aus</small></label><input type="number" inputmode="numeric" id="setGoal"><span class="unit">ml</span></div>
   <div class="field"><label>Tag beginnt um<small>für 24-Stunden-Sammlung, z. B. 6 Uhr</small></label><input type="number" inputmode="numeric" min="0" max="23" id="setStart"><span class="unit">Uhr</span></div>
   <div class="field"><label>Drainage in Ausfuhr einrechnen</label><input type="checkbox" id="setDrain" style="width:24px;height:24px"></div>
@@ -359,7 +371,7 @@ const HAS_NATIVE = typeof window.Android !== "undefined";
 const KEY = "nierenbilanz.v1";
 const DEFAULT = {
   entries: [], days: {},
-  settings: { goal: 2500, dayStart: 0, drainInBalance: true, qIn: [100,150,200,250,330,500], qOut: [100,200,300,400,500], theme: "system" }
+  settings: { goal: 2500, dayStart: 0, drainInBalance: true, qIn: [100,150,200,250,330,500], qOut: [100,200,300,400,500], theme: "system", name: "", txDate: "" }
 };
 function load(){
   let raw = null;
@@ -744,6 +756,22 @@ const METRICS = [
 ];
 let metric="gewicht";
 function rangeKeys(){ const out=[]; const t=todayKey(); for(let i=range-1;i>=0;i--) out.push(addDays(t,-i)); return out; }
+function metricSeries(metric, keys){
+  const m=METRICS.find(x=>x.k===metric);
+  let series;
+  if(metric==="bd"||metric==="bdA"){
+    const s=metric==="bd"?"bdMs":"bdAs", di=metric==="bd"?"bdMd":"bdAd";
+    series=[
+      {name:"systolisch", color:"var(--in)", tipColor:"var(--in)", pts:keys.filter(k=>S.days[k]&&S.days[k][s]!=null).map(k=>({x:parseKey(k).getTime(),y:S.days[k][s]}))},
+      {name:"diastolisch", color:"var(--out)", tipColor:"var(--out)", pts:keys.filter(k=>S.days[k]&&S.days[k][di]!=null).map(k=>({x:parseKey(k).getTime(),y:S.days[k][di]}))}
+    ];
+  } else if(metric==="urin"||metric==="drain"){
+    series=[{name:m.n.split(" (")[0], color:"var(--out)", pts:keys.map(k=>({k,t:totals(k)})).filter(o=>o.t[metric]>0).map(o=>({x:parseKey(o.k).getTime(), y:o.t[metric]}))}];
+  } else {
+    series=[{name:m.n.split(" (")[0], color:"var(--in)", pts:keys.filter(k=>S.days[k]&&S.days[k][metric]!=null).map(k=>({x:parseKey(k).getTime(),y:S.days[k][metric]}))}];
+  }
+  return series;
+}
 function renderVerlauf(){
   renderSeg(document.getElementById("rangeSeg"), [{id:7,n:"7 Tage"},{id:14,n:"14 Tage"},{id:30,n:"30 Tage"},{id:90,n:"90 Tage"}], range, id=>{range=id; renderVerlauf();});
   const keys=rangeKeys();
@@ -758,18 +786,7 @@ function renderVerlauf(){
   const m=METRICS.find(x=>x.k===metric);
   const xMin=parseKey(keys[0]).getTime(), xMax=parseKey(keys[keys.length-1]).getTime();
   const step=Math.ceil(keys.length/6); const xTicks=keys.filter((k,i)=>(keys.length-1-i)%step===0).map(k=>({v:parseKey(k).getTime(), l:fmtShort(k)}));
-  let series;
-  if(metric==="bd"||metric==="bdA"){
-    const s=metric==="bd"?"bdMs":"bdAs", di=metric==="bd"?"bdMd":"bdAd";
-    series=[
-      {name:"systolisch", color:"var(--in)", tipColor:"var(--in)", pts:keys.filter(k=>S.days[k]&&S.days[k][s]!=null).map(k=>({x:parseKey(k).getTime(),y:S.days[k][s]}))},
-      {name:"diastolisch", color:"var(--out)", tipColor:"var(--out)", pts:keys.filter(k=>S.days[k]&&S.days[k][di]!=null).map(k=>({x:parseKey(k).getTime(),y:S.days[k][di]}))}
-    ];
-  } else if(metric==="urin"||metric==="drain"){
-    series=[{name:m.n.split(" (")[0], color:"var(--out)", pts:keys.map(k=>({k,t:totals(k)})).filter(o=>o.t[metric]>0).map(o=>({x:parseKey(o.k).getTime(), y:o.t[metric]}))}];
-  } else {
-    series=[{name:m.n.split(" (")[0], color:"var(--in)", pts:keys.filter(k=>S.days[k]&&S.days[k][metric]!=null).map(k=>({x:parseKey(k).getTime(),y:S.days[k][metric]}))}];
-  }
+  const series=metricSeries(metric, keys);
   chartLine(document.getElementById("chMetric"), series, {xMin, xMax, xTicks, xFmt:v=>fmtDay(keyOf(new Date(v))), yFmt:v=>fmtNum(v,m.dec), label:m.n,
     yMin: (metric==="schmerz"||metric==="befinden")?0:null});
 }
@@ -810,6 +827,7 @@ function renderTabelle(){
   let h="<thead><tr><th>Datum</th>"+keys.map(k=>`<th>${fmtDay(k)}</th>`).join("")+"</tr></thead><tbody>";
   for(const r of rows.slice(1)){ h+=`<tr><td>${r[0]}</td>`+keys.map(k=>`<td class="${r[2]||""}">${esc(r[1](k))}</td>`).join("")+"</tr>"; }
   tbl.innerHTML=h+"</tbody>";
+  renderReportCard();
 }
 function csv(){
   const keys=dataKeys().reverse(), rows=tableRows();
@@ -829,6 +847,215 @@ function shareText(){
   }
   return s;
 }
+/* ---------- PDF-Berichte ---------- */
+let repRange = 14;
+function hasData(k){ const t=totals(k); return t.inn>0 || t.out>0 || t.drain>0 || !!S.days[k]; }
+function reportKeys(){
+  const t=todayKey();
+  if(repRange==="all"){
+    const ks=dataKeys().filter(hasData).sort();
+    const first = ks.length ? ks[0] : t;
+    const out=[]; for(let k=first; k<=t; k=addDays(k,1)) out.push(k); return out;
+  }
+  const out=[]; for(let i=repRange-1;i>=0;i--) out.push(addDays(t,-i)); return out;
+}
+function renderReportCard(){
+  renderSeg(document.getElementById("repRange"), [{id:7,n:"7 Tage"},{id:14,n:"14 Tage"},{id:30,n:"30 Tage"},{id:"all",n:"Alles"}], repRange, id=>{repRange=id; renderReportCard();});
+  const keys=reportKeys(), n=keys.filter(hasData).length;
+  document.getElementById("repInfo").textContent = fmtDay(keys[0],true)+" bis "+fmtDay(keys[keys.length-1],true)+" · "+n+(n===1?" Tag":" Tage")+" mit Daten";
+}
+function txDay(k){
+  if(!S.settings.txDate) return null;
+  return Math.round((parseKey(k)-parseKey(S.settings.txDate))/86400000);
+}
+const avg = a => a.length ? a.reduce((x,y)=>x+y,0)/a.length : null;
+function vals(keys, f){ return keys.map(f).filter(v=>v!=null && v!=="" && !isNaN(v)); }
+function firstLast(keys, field){
+  const ks=keys.filter(k=>S.days[k]&&S.days[k][field]!=null);
+  if(!ks.length) return null;
+  return {first:S.days[ks[0]][field], firstK:ks[0], last:S.days[ks[ks.length-1]][field], lastK:ks[ks.length-1], n:ks.length,
+          min:Math.min(...ks.map(k=>S.days[k][field])), max:Math.max(...ks.map(k=>S.days[k][field]))};
+}
+function chartHTML(fn, ...args){
+  const box=document.createElement("div"); fn(box, ...args);
+  box.querySelectorAll(".tip").forEach(t=>t.remove());
+  // remove invisible hover targets / crosshair
+  box.querySelectorAll('rect[fill="transparent"], line[visibility="hidden"]').forEach(e=>e.remove());
+  return box.innerHTML;
+}
+function reportChartDaily(keys){
+  return chartHTML(chartGrouped, keys.map(k=>{ const t=totals(k); return {label:fmtShort(k), a:t.inn, b:t.out, tip:""}; }));
+}
+function reportChartBalance(keys){
+  return chartHTML(chartBalance, keys.map(k=>{ const t=totals(k); return {label:fmtShort(k), v:t.bal, has:t.inn||t.out, tip:""}; }));
+}
+function reportChartMetric(metric, keys){
+  const series=metricSeries(metric, keys);
+  if(!series.some(s=>s.pts.length)) return null;
+  const m=METRICS.find(x=>x.k===metric);
+  const xMin=parseKey(keys[0]).getTime(), xMax=parseKey(keys[keys.length-1]).getTime();
+  const step=Math.ceil(keys.length/6);
+  const xTicks=keys.filter((k,i)=>(keys.length-1-i)%step===0).map(k=>({v:parseKey(k).getTime(), l:fmtShort(k)}));
+  return chartHTML(chartLine, series, {xMin, xMax, xTicks, xFmt:v=>"", yFmt:v=>fmtNum(v,m.dec), label:m.n,
+    yMin:(metric==="schmerz"||metric==="befinden")?0:null});
+}
+const REPORT_CSS = `
+@page{size:A4;margin:14mm 12mm}
+:root{--bg:#fff;--surface:#fff;--surface-2:#f1f3f6;--line:#d5dae1;--text:#191919;--text-2:#555c66;--text-3:#7d858f;
+  --in:#257de0;--out:#f47230;--brand:#16325c}
+*{box-sizing:border-box}
+html,body{margin:0;background:#fff;color:var(--text);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;font-size:10pt;line-height:1.35;
+  -webkit-print-color-adjust:exact;print-color-adjust:exact}
+h1{font-size:17pt;margin:0;color:var(--brand)}
+h2{font-size:12pt;margin:18px 0 8px;color:var(--brand);border-bottom:1.5px solid var(--brand);padding-bottom:3px;break-after:avoid}
+h3{font-size:10.5pt;margin:12px 0 4px;break-after:avoid}
+.head{display:flex;justify-content:space-between;align-items:flex-end;gap:16px;border-bottom:3px solid var(--brand);padding-bottom:8px;margin-bottom:12px}
+.head .meta{text-align:right;color:var(--text-2);font-size:9pt}
+.who{font-size:11pt;margin-top:4px}
+.tiles{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin:8px 0}
+.tile{border:1px solid var(--line);border-radius:8px;padding:8px 10px}
+.tile .l{font-size:8.5pt;color:var(--text-2)}
+.tile .v{font-size:14pt;font-weight:700;font-variant-numeric:tabular-nums}
+.tile .s{font-size:8pt;color:var(--text-3)}
+.charts{display:grid;grid-template-columns:1fr 1fr;gap:10px 16px}
+.chartbox{break-inside:avoid}
+.chartbox .t{font-weight:600;font-size:9.5pt;margin-bottom:2px}
+.chart svg{display:block;width:100%;height:auto;overflow:visible}
+.chart .grid line{stroke:var(--line);stroke-width:1}
+.chart .axis text{fill:var(--text-3);font-size:10px}
+.chart .zero{stroke:var(--text-3);stroke-width:1}
+.empty{color:var(--text-3);font-size:9pt;padding:8px 0}
+.legend{display:flex;gap:12px;font-size:8.5pt;color:var(--text-2);margin:2px 0 4px}
+.legend i{width:9px;height:9px;border-radius:2px;display:inline-block;margin-right:4px;vertical-align:-1px}
+table{border-collapse:collapse;width:100%;font-size:8.8pt;font-variant-numeric:tabular-nums}
+thead{display:table-header-group}
+tr{break-inside:avoid}
+th,td{border:1px solid var(--line);padding:3px 5px;text-align:right;vertical-align:top}
+th{background:var(--surface-2);font-weight:600;text-align:center}
+td.l,th.l{text-align:left}
+td.l{white-space:nowrap}
+td.note{text-align:left;font-size:8.3pt}
+.pos{color:#1b64be;font-weight:600}.neg{color:#c2531c;font-weight:600}
+.day{break-inside:avoid;margin-bottom:8px}
+.day .dh{display:flex;justify-content:space-between;background:var(--surface-2);padding:3px 6px;border-radius:4px;font-weight:600}
+.ent{columns:3;column-gap:16px;font-size:8.6pt;padding:3px 6px}
+.ent div{break-inside:avoid;display:flex;gap:6px}
+.ent .tm{color:var(--text-3);width:34px}
+.ent .ml{margin-left:auto;font-variant-numeric:tabular-nums}
+.foot{margin-top:18px;color:var(--text-3);font-size:8pt;border-top:1px solid var(--line);padding-top:6px}
+.muted{color:var(--text-3)}
+`;
+function balCell(t){ if(!(t.inn||t.out)) return '<td></td>'; return `<td class="${t.bal>0?"pos":t.bal<0?"neg":""}">${fmtSigned(t.bal).replace(" ml","")}</td>`; }
+const n0 = v => v ? v.toLocaleString("de-DE") : "";
+function bpTxt(a,b){ return a||b ? (a??"?")+"/"+(b??"?") : ""; }
+function buildReport(kind){
+  const keys=reportKeys(), dk=keys.filter(hasData);
+  const D=k=>S.days[k]||{};
+  const detailed = kind==="long";
+  const title = detailed ? "Ausführlicher Bericht" : "Kurzbericht";
+  const now=new Date();
+  const created = now.toLocaleDateString("de-DE")+", "+pad(now.getHours())+":"+pad(now.getMinutes())+" Uhr";
+  const range = fmtDay(keys[0],true)+" – "+fmtDay(keys[keys.length-1],true);
+  const tx0=txDay(keys[0]), tx1=txDay(keys[keys.length-1]);
+  const txTxt = tx0!=null ? `Transplantation: ${parseKey(S.settings.txDate).toLocaleDateString("de-DE")} · Tag ${Math.max(0,tx0)}–${tx1} nach Tx` : "";
+
+  // Kennzahlen
+  const balDays = keys.filter(k=>{const t=totals(k);return t.inn||t.out;});
+  const T = balDays.map(totals);
+  const aIn=avg(T.map(t=>t.inn)), aOut=avg(T.map(t=>t.out)), aBal=avg(T.map(t=>t.bal));
+  const sumBal=T.reduce((x,t)=>x+t.bal,0);
+  const aUrin=avg(T.map(t=>t.urin));
+  const g=firstLast(keys,"gewicht"), kr=firstLast(keys,"krea");
+  const tile=(l,v,s)=>`<div class="tile"><div class="l">${l}</div><div class="v">${v}</div><div class="s">${s||"&nbsp;"}</div></div>`;
+  let h=`<!doctype html><html lang="de"><head><meta charset="utf-8"><title>${title}</title><style>${REPORT_CSS}</style></head><body>`;
+  h+=`<div class="head"><div><h1>Flüssigkeitsbilanz · ${title}</h1>
+    ${S.settings.name?`<div class="who"><b>${esc(S.settings.name)}</b></div>`:""}
+    <div class="muted">${range}${txTxt?"<br>"+txTxt:""}</div></div>
+    <div class="meta">Erstellt am ${created}<br>Bilanztag beginnt um ${pad(S.settings.dayStart)}:00 Uhr<br>Drainage ${S.settings.drainInBalance?"in":"nicht in"} Ausfuhr enthalten</div></div>`;
+
+  h+=`<div class="tiles">
+    ${tile("Ø Einfuhr pro Tag", aIn!=null?fmtMl(aIn):"–", balDays.length+" Tage mit Bilanz")}
+    ${tile("Ø Ausfuhr pro Tag", aOut!=null?fmtMl(aOut):"–", aUrin?"davon Ø Urin "+fmtMl(aUrin):"")}
+    ${tile("Ø Bilanz pro Tag", aBal!=null?fmtSigned(aBal):"–", "Summe "+fmtSigned(sumBal))}
+    ${g?tile("Gewicht", fmtNum(g.last,1)+" kg", g.n>1?`${fmtNum(g.first,1)} → ${fmtNum(g.last,1)} kg (${g.last-g.first>=0?"+":"−"}${fmtNum(Math.abs(g.last-g.first),1)})`:fmtShort(g.lastK)):tile("Gewicht","–","")}
+    ${kr?tile("Kreatinin (zuletzt)", fmtNum(kr.last,2), "mg/dl · "+fmtShort(kr.lastK)+(kr.n>1?` · ${fmtNum(kr.min,2)}–${fmtNum(kr.max,2)}`:"")):tile("Kreatinin","–","")}
+  </div>`;
+
+  // Graphen
+  const leg=`<div class="legend"><span><i style="background:var(--in)"></i>Einfuhr</span><span><i style="background:var(--out)"></i>Ausfuhr</span></div>`;
+  const charts=[`<div class="chartbox"><div class="t">Einfuhr und Ausfuhr pro Tag (ml)</div>${leg}<div class="chart">${reportChartDaily(keys)}</div></div>`];
+  {
+    charts.push(`<div class="chartbox"><div class="t">Tagesbilanz (ml)</div><div class="legend"><span><i style="background:var(--in)"></i>positiv</span><span><i style="background:var(--out)"></i>negativ</span></div><div class="chart">${reportChartBalance(keys)}</div></div>`);
+  }
+  if(detailed){
+    const ms=[["gewicht","Gewicht (kg)"],["krea","Kreatinin (mg/dl)"],["bd","Blutdruck morgens (mmHg)"],["bdA","Blutdruck abends (mmHg)"],["temp","Temperatur (°C)"],["urin","Urinmenge (ml)"],["drain","Drainage (ml)"],["bz","Blutzucker nüchtern (mg/dl)"],["schmerz","Schmerzen (0–10)"],["befinden","Allgemeinbefinden (0–10)"],["kalium","Kalium (mmol/l)"],["hb","Hämoglobin (g/dl)"],["tac","Tacrolimus (ng/ml)"]];
+    for(const [k,n] of ms){
+      const c=reportChartMetric(k,keys); if(!c) continue;
+      const lg=(k==="bd"||k==="bdA")?`<div class="legend"><span><i style="background:var(--in)"></i>systolisch</span><span><i style="background:var(--out)"></i>diastolisch</span></div>`:"";
+      charts.push(`<div class="chartbox"><div class="t">${n}</div>${lg}<div class="chart">${c}</div></div>`);
+    }
+  }
+  h+=`<h2>Verlauf</h2><div class="charts">${charts.join("")}</div>`;
+
+  // Tagesübersicht
+  const rows=[...dk].reverse();
+  if(!rows.length){ h+=`<p class="empty">Keine Daten in diesem Zeitraum.</p>`; }
+  else if(!detailed){
+    h+=`<h2>Tagesübersicht</h2><table><thead><tr><th class="l">Datum</th>${S.settings.txDate?"<th>Tx-Tag</th>":""}<th>Einfuhr</th><th>Ausfuhr</th><th>Bilanz</th><th>Urin</th><th>Gewicht</th><th>RR morgens</th><th>RR abends</th><th>Temp.</th><th>Krea</th><th class="l">Besonderheiten</th></tr></thead><tbody>`;
+    for(const k of rows){ const t=totals(k), d=D(k);
+      h+=`<tr><td class="l">${fmtDay(k)}</td>${S.settings.txDate?`<td>${txDay(k)}</td>`:""}<td>${n0(t.inn)}</td><td>${n0(t.out)}</td>${balCell(t)}<td>${n0(t.urin)}</td><td>${fmtNum(d.gewicht,1)}</td><td>${bpTxt(d.bdMs,d.bdMd)}</td><td>${bpTxt(d.bdAs,d.bdAd)}</td><td>${fmtNum(d.temp,1)}</td><td>${fmtNum(d.krea,2)}</td><td class="note">${esc([...(d.tags||[]),d.notiz].filter(Boolean).join(", "))}</td></tr>`;
+    }
+    h+=`</tbody></table><p class="muted" style="font-size:8pt">Mengen in ml, Gewicht in kg, Blutdruck in mmHg, Temperatur in °C, Kreatinin in mg/dl.</p>`;
+  } else {
+    h+=`<h2>Flüssigkeitsbilanz pro Tag</h2><table><thead><tr><th class="l">Datum</th>${S.settings.txDate?"<th>Tx-Tag</th>":""}<th>Einfuhr</th><th>Ausfuhr</th><th>Bilanz</th><th>Urin</th><th>Drainage</th><th>Sonstiges</th><th>Anzahl Einträge</th></tr></thead><tbody>`;
+    for(const k of rows){ const t=totals(k);
+      h+=`<tr><td class="l">${fmtDay(k)}</td>${S.settings.txDate?`<td>${txDay(k)}</td>`:""}<td>${n0(t.inn)}</td><td>${n0(t.out)}</td>${balCell(t)}<td>${n0(t.urin)}</td><td>${n0(t.drain)}</td><td>${n0(t.sonst)}</td><td>${entriesOf(k).length||""}</td></tr>`;
+    }
+    h+=`</tbody></table>`;
+    h+=`<h2>Vitalwerte</h2><table><thead><tr><th class="l">Datum</th><th>Gewicht<br>kg</th><th>RR morgens<br>mmHg</th><th>RR abends<br>mmHg</th><th>Temp.<br>°C</th><th>BZ nüchtern<br>mg/dl</th><th>Stuhlgang</th><th>Schmerzen<br>0–10</th><th>Befinden<br>0–10</th></tr></thead><tbody>`;
+    for(const k of rows){ const d=D(k);
+      h+=`<tr><td class="l">${fmtDay(k)}</td><td>${fmtNum(d.gewicht,1)}</td><td>${bpTxt(d.bdMs,d.bdMd)}</td><td>${bpTxt(d.bdAs,d.bdAd)}</td><td>${fmtNum(d.temp,1)}</td><td>${fmtNum(d.bz,0)}</td><td>${d.stuhl??""}</td><td>${d.schmerz??""}</td><td>${d.befinden??""}</td></tr>`;
+    }
+    h+=`</tbody></table>`;
+    const labKeys=rows.filter(k=>["krea","kalium","phosphat","hb","tac"].some(f=>D(k)[f]!=null));
+    h+=`<h2>Laborwerte</h2>`;
+    if(labKeys.length){
+      h+=`<table><thead><tr><th class="l">Datum</th><th>Kreatinin<br>mg/dl</th><th>Kalium<br>mmol/l</th><th>Phosphat<br>mg/dl</th><th>Hb<br>g/dl</th><th>Tacrolimus<br>ng/ml</th></tr></thead><tbody>`;
+      for(const k of labKeys){ const d=D(k); h+=`<tr><td class="l">${fmtDay(k)}</td><td>${fmtNum(d.krea,2)}</td><td>${fmtNum(d.kalium,1)}</td><td>${fmtNum(d.phosphat,1)}</td><td>${fmtNum(d.hb,1)}</td><td>${fmtNum(d.tac,1)}</td></tr>`; }
+      h+=`</tbody></table>`;
+    } else h+=`<p class="empty">Keine Laborwerte eingetragen.</p>`;
+    const noteKeys=rows.filter(k=>(D(k).tags||[]).length||D(k).notiz);
+    h+=`<h2>Besonderheiten</h2>`;
+    if(noteKeys.length){
+      h+=`<table><thead><tr><th class="l" style="width:22%">Datum</th><th class="l">Besonderheiten und Notizen</th></tr></thead><tbody>`;
+      for(const k of noteKeys){ const d=D(k); h+=`<tr><td class="l">${fmtDay(k)}</td><td class="note">${esc((d.tags||[]).join(", "))}${d.notiz?((d.tags||[]).length?"<br>":"")+esc(d.notiz):""}</td></tr>`; }
+      h+=`</tbody></table>`;
+    } else h+=`<p class="empty">Keine Besonderheiten eingetragen.</p>`;
+    h+=`<h2>Alle Einträge</h2>`;
+    const entDays=rows.filter(k=>entriesOf(k).length);
+    if(!entDays.length) h+=`<p class="empty">Keine Einträge.</p>`;
+    for(const k of entDays){ const t=totals(k);
+      h+=`<div class="day"><div class="dh"><span>${fmtDay(k,true)}</span><span>Einfuhr ${fmtMl(t.inn)} · Ausfuhr ${fmtMl(t.out)} · Bilanz ${fmtSigned(t.bal)}</span></div><div class="ent">`;
+      for(const e of entriesOf(k)){ const d=new Date(e.t);
+        h+=`<div><span class="tm">${pad(d.getHours())}:${pad(d.getMinutes())}</span><span style="color:${e.kind==="in"?"var(--in)":"var(--out)"}">●</span><span>${TYPE_NAME[e.type]||e.type}${e.note?` <span class="muted">(${esc(e.note)})</span>`:""}</span><span class="ml">${e.kind==="in"?"+":"−"}${e.ml}</span></div>`;
+      }
+      h+=`</div></div>`;
+    }
+  }
+  h+=`<div class="foot">Selbst erfasste Werte aus der App „Nieren-Bilanz“. Bilanz = Einfuhr − Ausfuhr. Dieser Bericht ersetzt keine ärztliche Beurteilung.</div>`;
+  return h+`</body></html>`;
+}
+function exportReport(kind){
+  const html=buildReport(kind);
+  const name=(kind==="long"?"Bilanzbericht-ausfuehrlich-":"Bilanzbericht-kurz-")+todayKey();
+  if(HAS_NATIVE && Android.printHtml){ Android.printHtml(name, html); return; }
+  const w=window.open("","_blank");
+  if(!w){ toast("Bitte Pop-ups erlauben"); return; }
+  w.document.open(); w.document.write(html.replace("<title>"+(kind==="long"?"Ausführlicher Bericht":"Kurzbericht")+"</title>","<title>"+name+"</title>")); w.document.close();
+  setTimeout(()=>{ w.focus(); w.print(); }, 300);
+}
+document.getElementById("btnRepShort").onclick=()=>exportReport("short");
+document.getElementById("btnRepLong").onclick=()=>exportReport("long");
 function saveFile(name, mime, content){
   if(HAS_NATIVE){ const r=Android.saveFile(name, mime, content); toast(r||"Gespeichert"); return; }
   const a=document.createElement("a"); a.href=URL.createObjectURL(new Blob([content],{type:mime})); a.download=name; a.click();
@@ -846,6 +1073,8 @@ function applyTheme(){
 function openSettings(){
   const st=S.settings;
   document.getElementById("setGoal").value=st.goal;
+  document.getElementById("setName").value=st.name||"";
+  document.getElementById("setTx").value=st.txDate||"";
   document.getElementById("setStart").value=st.dayStart;
   document.getElementById("setDrain").checked=st.drainInBalance;
   document.getElementById("setQIn").value=st.qIn.join(", ");
@@ -858,6 +1087,8 @@ const parseList=s=>s.split(/[,; ]+/).map(Number).filter(v=>v>0).slice(0,8);
 function commitSettings(){
   const st=S.settings;
   st.goal=Math.max(0,Number(document.getElementById("setGoal").value)||0);
+  st.name=document.getElementById("setName").value.trim();
+  st.txDate=document.getElementById("setTx").value||"";
   const ds=Number(document.getElementById("setStart").value); st.dayStart = ds>=0&&ds<=23 ? Math.floor(ds) : 0;
   st.drainInBalance=document.getElementById("setDrain").checked;
   const qi=parseList(document.getElementById("setQIn").value), qo=parseList(document.getElementById("setQOut").value);

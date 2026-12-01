@@ -9,6 +9,8 @@ import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Environment;
+import android.print.PrintAttributes;
+import android.print.PrintManager;
 import android.provider.MediaStore;
 import android.view.View;
 import android.view.Window;
@@ -29,6 +31,7 @@ public class MainActivity extends Activity {
     private static final int REQ_FILE = 42;
     private WebView web;
     private ValueCallback<Uri[]> fileCallback;
+    private WebView printView; // keep a reference while printing
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -153,6 +156,36 @@ public class MainActivity extends Activity {
                         else flags |= View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR;
                         d.setSystemUiVisibility(flags);
                     }
+                }
+            });
+        }
+
+        @JavascriptInterface
+        public void printHtml(final String jobName, final String html) {
+            runOnUiThread(new Runnable() {
+                @Override
+                public void run() {
+                    final WebView pv = new WebView(MainActivity.this);
+                    pv.getSettings().setJavaScriptEnabled(false);
+                    pv.setWebViewClient(new WebViewClient() {
+                        private boolean done = false;
+                        @Override
+                        public boolean shouldOverrideUrlLoading(WebView view, String url) {
+                            return true;
+                        }
+                        @Override
+                        public void onPageFinished(WebView view, String url) {
+                            if (done) return;
+                            done = true;
+                            PrintManager pm = (PrintManager) getSystemService(PRINT_SERVICE);
+                            PrintAttributes attrs = new PrintAttributes.Builder()
+                                    .setMediaSize(PrintAttributes.MediaSize.ISO_A4)
+                                    .build();
+                            pm.print(jobName, view.createPrintDocumentAdapter(jobName), attrs);
+                        }
+                    });
+                    printView = pv;
+                    pv.loadDataWithBaseURL("file:///android_asset/", html, "text/html", "UTF-8", null);
                 }
             });
         }
